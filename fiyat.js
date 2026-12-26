@@ -16,7 +16,7 @@ export function products(receipts) {
     const t = tokens(i.name), unit = i.unit || '', k = unit + '|' + t.join(' ');
     if (!t[0]) continue;
     if (!exact.has(k)) exact.set(k, {k, t, unit, buys: []});
-    exact.get(k).buys.push({date: r.date, at: r.at || 0, store: r.store, name: i.name, qty: i.qty || 1, price: Math.round(i.price / (i.qty || 1))});
+    exact.get(k).buys.push({date: r.date, at: r.at || 0, store: r.store, name: i.name, qty: i.qty || 1, tag: i.off ? Math.round((i.price + i.off) / (i.qty || 1)) : 0, price: Math.round(i.price / (i.qty || 1))});
   }
   const buckets = new Map(), out = [];
   for (const g of [...exact.values()].sort((a, z) => z.buys.length - a.buys.length)) {

@@ -1,5 +1,5 @@
 import {getWorker, read, stop} from './ocr.js';
-import {DEFAULTS, CV, upgradeRecord, upgradeSettings} from './kategori.js';
+import {DEFAULTS, CV, RV, upgradeRecord, upgradeSettings} from './kategori.js';
 import {products} from './fiyat.js';
 import {KINDS, kindKey, pctOf, billSeries, at, before, yearAgo} from './fatura.js';
 import {allRecords, getSettings, save, newId, merge, readFile} from './store.js';
@@ -66,6 +66,7 @@ function render() {
   $('csv').hidden = !rs.length;
   list(); bars(); if (tab === 'fiyat') prices(); if (tab === 'fatura') bills();
 }
+const amount = n => n.toLocaleString('tr-TR', {maximumFractionDigits: 3});
 const day = d => { const x = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8)); return `<time>${x.getDate()}<br>${x.toLocaleDateString('tr-TR', {month: 'short'})}</time>`; };
 function list() {
   let rs = inMonth(month).filter(r => !r.bill);
@@ -74,7 +75,7 @@ function list() {
   $('ltitle').textContent = cat ? catName(cat) : rs.length + ' fiş';
   $('clear').hidden = !cat;
   let h;
-  if (cat) h = rs.flatMap(r => r.items.filter(i => keyOf(i) === cat && (hit(i.name) || hit(r.store))).map(i => line(r, i.name, r.store, i.price)));
+  if (cat) h = rs.flatMap(r => r.items.filter(i => keyOf(i) === cat && (hit(i.name) || hit(r.store))).map(i => line(r, i.name, r.store + (i.unit && i.qty ? ', ' + amount(i.qty) + ' ' + i.unit + ' × ' + tl(Math.round(i.price / i.qty)) : '') + (i.off ? ', ' + tl(i.off) + ' indirimli' : ''), i.price)));
   else h = rs.filter(r => hit(r.store) || r.items.some(i => hit(i.name))).map(r => {
     const kinds = [...new Set(r.items.map(i => catName(keyOf(i))))];
     return line(r, r.store, r.items.length + ' ürün: ' + kinds.join(', '), total(r));
@@ -103,9 +104,9 @@ function openProd(g) {
   const {first, last} = g, old = g.buys.slice(0, -1);
   $('pt').textContent = g.name;
   $('pnow').textContent = tl(last.price) + per(g);
-  $('pwhen').textContent = 'Son alış: ' + dLong(last.date) + ', ' + last.store;
+  $('pwhen').textContent = 'Son alış: ' + dLong(last.date) + ', ' + last.store + (last.tag ? ', indirimli (etiket ' + tl(last.tag) + ')' : '');
   $('psay').innerHTML = g.pct == null ? 'Henüz karşılaştıracak eski bir alış yok.' : `${dLong(first.date)} tarihinde ${tl(first.price)} idi. ${last.price === first.price ? 'Fiyat aynı.' : `Şimdi ${tl(Math.abs(last.price - first.price))} daha ${last.price > first.price ? 'pahalı' : 'ucuz'}.`} ${change(g.pct)}`;
-  $('ptab').innerHTML = old.reverse().map(b => { const p = pctOf(last.price, b.price); return `<tr><td>${dLong(b.date)}<small>${esc(b.store)}</small></td><td class="num">${tl(b.price)}</td><td class="num">${change(p)}</td></tr>`; }).join('');
+  $('ptab').innerHTML = old.reverse().map(b => { const p = pctOf(last.price, b.price); return `<tr><td>${dLong(b.date)}<small>${esc(b.store)}${b.tag ? ', indirimli' : ''}</small></td><td class="num">${tl(b.price)}</td><td class="num">${change(p)}</td></tr>`; }).join('');
   heads('Önceki alışlar', 'Fiyat', 'O günden bugüne'); $('phint').hidden = true;
   $('ptable').hidden = !old.length;
   $('prod').showModal(); chart(); $('prod').scrollTop = 0;
@@ -190,7 +191,7 @@ $('fform').onsubmit = async e => {
   const key = kindKey(kind) + m, same = receipts.find(r => r.bill && r.id !== bill.id && kindKey(r.store) + r.date.slice(0, 7) === key);
   if (same && bill.ok !== key) { bill.ok = key; return fail(`${mName(m)} için ${same.store} faturası zaten girilmiş (${tl(total(same))}). Yerine bunu yazmak için tekrar Kaydet’e basın.`); }
   const now = Date.now(), old = receipts.find(r => r.id === bill.id);
-  const rec = {id: bill.id || newId(), book: 'me', bill: true, store: kind.slice(0, 80), date: m + '-01', items: [{name: kind.slice(0, 80), price, cat: 'fatura'}], cv: CV, at: old?.at || now, upd: now};
+  const rec = {id: bill.id || newId(), book: 'me', bill: true, store: kind.slice(0, 80), date: m + '-01', items: [{name: kind.slice(0, 80), price, cat: 'fatura'}], cv: RV, at: old?.at || now, upd: now};
   $('fsave').disabled = true;
   try { await commit(same ? [rec, tomb(same)] : [rec]); month = m; $('fat').close(); $('prod').close(); go('fatura'); hint(); toast('Fatura kaydedildi'); }
   catch (x) { fail(saveErr(x)); }
@@ -242,7 +243,14 @@ async function scan(file, rot = 0) {
 /* Kontrol ve düzenleme */
 const opts = v => settings.cats.map(c => `<option value="${esc(c.id)}"${c.id === (String(v).startsWith('x:') ? v : catOf(v)) ? ' selected' : ''}>${esc(c.name)}</option>`).join('') + (String(v).startsWith('x:') ? `<option value="${esc(v)}" selected>${esc(v.slice(2))}</option>` : '');
 const show = k => k == null ? '' : nf.format(k / 100);
-const itemRow = (i, n) => `<div class="item" data-n="${n}"><input class="n" value="${esc(i.name)}" placeholder="Ürün" aria-label="Ürün adı" maxlength="120"><input class="p" value="${i.raw != null ? esc(i.raw) : show(i.price)}" placeholder="0,00" inputmode="decimal" aria-label="Tutar"><button type="button" aria-label="Satırı sil">×</button><select aria-label="Kategori">${opts(i.cat)}</select><input class="q" value="${esc(i.qraw ?? (i.qty ? String(i.qty).replace('.', ',') : ''))}" placeholder="1 ${i.unit || 'adet'}" inputmode="decimal" aria-label="${i.unit ? 'Miktar (' + i.unit + ')' : 'Adet'}"></div>`;
+const offRow = i => i.off ? `<p class="off"><span>Etiket fiyatı <s>${tl((i.price || 0) + i.off)}</s><br><b>İndirim −${tl(i.off)}</b></span><button type="button" class="link" data-off>İndirimi kaldır</button></p>` : '';
+const UNITS = [['', 'Adet'], ['kg', 'Kilo'], ['lt', 'Litre']];
+const perText = i => i.qty && i.price ? {kg: 'Kilosu ', lt: 'Litresi '}[i.unit] || (i.qty !== 1 ? 'Tanesi ' : '') : '';
+const perOn = i => !!(i.unit || i.qty && i.qty !== 1 || ['sebze', 'et', 'benzin'].includes(i.cat));
+const perVal = i => perText(i) && perText(i) + tl(Math.round(i.price / i.qty));
+const perRow = i => `<div class="per"${perOn(i) ? '' : ' hidden'}><select class="u" aria-label="Birim">${UNITS.map(([v, n]) => `<option value="${v}"${v === (i.unit || '') ? ' selected' : ''}>${n}</option>`).join('')}</select><b>${perVal(i)}</b></div>`;
+function drawPer(el, i) { el.querySelector('.per').hidden = !perOn(i); el.querySelector('.per b').textContent = perVal(i); el.querySelector('.q').placeholder = i.unit ? 'kaç ' + i.unit + '?' : '1 adet'; }
+const itemRow = (i, n) => `<div class="item" data-n="${n}"><input class="n" value="${esc(i.name)}" placeholder="Ürün" aria-label="Ürün adı" maxlength="120"><button type="button" aria-label="Satırı sil">×</button><select aria-label="Kategori">${opts(i.cat)}</select><input class="q" value="${esc(i.qraw ?? (i.qty ? String(i.qty).replace('.', ',') : ''))}" placeholder="${i.unit ? 'kaç ' + i.unit + '?' : '1 adet'}" inputmode="decimal" aria-label="${i.unit ? 'Miktar (' + i.unit + ')' : 'Adet'}"><input class="p" value="${i.raw != null ? esc(i.raw) : show(i.price)}" placeholder="0,00" inputmode="decimal" aria-label="Tutar">${perRow(i)}${offRow(i)}</div>`;
 function drawItems() { $('items').innerHTML = draft.items.map(itemRow).join(''); sums(); }
 function sums() {
   const s = draft.items.reduce((a, i) => a + (i.price || 0), 0), d = draft.printed == null ? 0 : draft.printed - s;
@@ -267,11 +275,13 @@ const manual = () => review({manual: true, store: '', date: today(), items: [{na
 $('items').addEventListener('input', e => {
   const i = draft.items[e.target.closest('.item').dataset.n];
   if (e.target.matches('.n')) i.name = e.target.value;
-  else if (e.target.matches('.p')) { i.raw = e.target.value; const v = parse(i.raw); i.price = isNaN(v) ? null : v; sums(); }
+  else if (e.target.matches('.p')) { i.raw = e.target.value; const v = parse(i.raw); i.price = isNaN(v) ? null : v; const s = e.target.closest('.item').querySelector('.off s'); if (s) s.textContent = tl((i.price || 0) + i.off); sums(); }
   else if (e.target.matches('.q')) { i.qraw = e.target.value; const v = +i.qraw.trim().replace(',', '.'); i.qty = v > 0 && v < 1e5 ? v : null; }
+  else if (e.target.matches('.u')) i.unit = e.target.value;
   else { i.cat = e.target.value; i.moved = true; }
+  drawPer(e.target.closest('.item'), i);
 });
-$('items').addEventListener('click', e => { if (e.target.closest('button')) { draft.items.splice(e.target.closest('.item').dataset.n, 1); drawItems(); } });
+$('items').addEventListener('click', e => { if (e.target.closest('[data-off]')) { const i = draft.items[e.target.closest('.item').dataset.n]; i.price = (i.price || 0) + i.off; i.off = 0; delete i.raw; drawItems(); return; } if (e.target.closest('button')) { draft.items.splice(e.target.closest('.item').dataset.n, 1); drawItems(); } });
 $('add').onclick = () => { draft.items.push({name: '', price: null, cat: draft.items.at(-1)?.cat || 'temel'}); drawItems(); $('items').lastElementChild.querySelector('input').focus(); };
 $('fix').onclick = () => { const s = draft.items.reduce((a, i) => a + (i.price || 0), 0); draft.items.push({name: 'Fiş farkı', price: draft.printed - s, cat: 'diger'}); drawItems(); };
 $('rstore').oninput = e => draft.store = e.target.value;
@@ -286,10 +296,12 @@ $('rform').onsubmit = async e => {
   if (!used.length) return fail('En az bir ürün ekleyin.');
   if (used.some(i => i.price == null)) return fail('Tutarı boş veya hatalı ürün var. Örnek: 45,50');
   if (used.some(i => i.qraw?.trim() && !i.qty)) return fail('Adet rakamla yazılmalı. Örnek: 2 veya 1,25');
+  const bare = used.find(i => i.unit && !i.qty);
+  if (bare) return fail(`${bare.name || 'Ürün'} için kaç ${bare.unit === 'kg' ? 'kilo' : 'litre'} olduğunu yazın ya da birimi Adet yapın.`);
   if (!d.date || d.date > today()) return fail('Geçerli bir tarih seçin.');
-  const items = used.map(i => ({name: i.name.trim() || 'Ürün', price: i.price, ...(i.qty ? {qty: i.qty} : {}), ...(i.unit && i.qty ? {unit: i.unit} : {}), ...(String(i.cat).startsWith('x:') ? {cat: 'x', cn: i.cat.slice(2)} : {cat: catOf(i.cat)})}));
+  const items = used.map(i => ({name: i.name.trim() || 'Ürün', price: i.price, ...(i.off ? {off: i.off} : {}), ...(i.qty ? {qty: i.qty} : {}), ...(i.unit && i.qty ? {unit: i.unit} : {}), ...(String(i.cat).startsWith('x:') ? {cat: 'x', cn: i.cat.slice(2)} : {cat: catOf(i.cat)})}));
   const now = Date.now();
-  const rec = {id: d.id || newId(), book: 'me', store: d.store.trim() || 'Mağaza', date: d.date, items, cv: CV, at: d.at || now, upd: now};
+  const rec = {id: d.id || newId(), book: 'me', store: d.store.trim() || 'Mağaza', date: d.date, items, cv: RV, at: d.at || now, upd: now};
   if (!d.id && !d.dupOk && receipts.some(r => r.date === rec.date && total(r) === total(rec) && norm(r.store) === norm(rec.store))) {
     d.dupOk = true; return fail('Aynı mağaza, tarih ve tutarda bir fiş zaten kayıtlı. Yine de eklemek için tekrar Kaydet’e basın.');
   }

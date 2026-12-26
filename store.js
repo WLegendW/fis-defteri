@@ -21,7 +21,7 @@ export function cleanRecord(x) {
   const upd = Math.min(x.upd, Date.now());
   if (x.del) return {id: x.id, book: x.book, upd, del: true};
   if (!isDate(x.date) || !Array.isArray(x.items)) return null;
-  const items = x.items.slice(0, 500).filter(i => i && Number.isFinite(i.price)).map(i => ({name: str(i.name, 120) || 'Ürün', price: num(i.price), cat: str(i.cat, 40) || 'diger', ...(i.cn ? {cn: str(i.cn, 40)} : {}), ...(i.qty > 0 && i.qty < 1e5 ? {qty: +i.qty} : {}), ...(['kg', 'lt'].includes(i.unit) ? {unit: i.unit} : {})}));
+  const items = x.items.slice(0, 500).filter(i => i && Number.isFinite(i.price)).map(i => ({name: str(i.name, 120) || 'Ürün', price: num(i.price), cat: str(i.cat, 40) || 'diger', ...(i.cn ? {cn: str(i.cn, 40)} : {}), ...(i.qty > 0 && i.qty < 1e5 ? {qty: +i.qty} : {}), ...(num(i.off) > 0 ? {off: num(i.off)} : {}), ...(['kg', 'lt'].includes(i.unit) ? {unit: i.unit} : {})}));
   if (!items.length) return null;
   return upgradeRecord({id: x.id, book: x.book, ...(x.bill === true ? {bill: true} : {}), ...(x.cv > 0 ? {cv: num(x.cv)} : {}), store: str(x.store, 80) || 'Mağaza', date: x.date, items, at: num(x.at), upd, ...(x.book === 'us' ? {by: str(x.by, 40), dev: str(x.dev, 60)} : {})});
 }

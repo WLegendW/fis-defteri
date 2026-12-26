@@ -76,7 +76,7 @@ export async function read(file, {ctx, rot = 0, progress, signal}) {
   const live = () => { if (signal?.aborted) throw {code: 'cancelled'}; };
   const src = await load(file); live();
   const worker = await getWorker(); live();
-  let best = null, n = 0;
+  let best = null, n = 0, settled = false;
   let passes = [['4', true, rot], ['6', true, rot], ['6', false, rot]];
   try {
     while (n < passes.length) {
@@ -88,8 +88,11 @@ export async function read(file, {ctx, rot = 0, progress, signal}) {
       if (!best || rank(r) > rank(best)) best = {...r, date: r.date || best?.date || null, store: r.store || best?.store || ''};
       else { best.date ||= r.date; best.store ||= r.store; }
       if (best.exact) break;
-      // İlk okumada hiç ürün yoksa fotoğraf yan duruyor olabilir.
-      if (n === 1 && !best.items.length) passes = [passes[0], ['4', true, rot + 1], ['4', true, rot + 3]];
+      // Ürün yok ama tarih veya "toplam" okunduysa yön doğrudur: aynı yönde öbür okuma biçimleri denenir. Yoksa fotoğraf yan duruyor olabilir.
+      if (!best.items.length && !settled) {
+        if (r.date || /TOPLAM|TAR[İI]H|\bKG\b/i.test(data.text)) { settled = true; passes = [...passes.slice(0, n), ['6', true, turn], ['6', false, turn]]; }
+        else if (n === 1) passes = [passes[0], ['4', true, rot + 1], ['4', true, rot + 3], ['6', true, rot]];
+      }
     }
   } finally { onProg = null; src.close?.(); idle = setTimeout(stop, 180000); }
   progress?.(1);

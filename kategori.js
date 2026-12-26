@@ -1,6 +1,6 @@
 // Kategori listesi ve eski listeden (cv'si olmayan kayıtlar) yenisine geçiş.
-import {categorize} from './parser.js';
-export const CV = 2;
+import {ascii, categorize, discount, DISC} from './parser.js';
+export const CV = 2, RV = 3; // ayarların ve kayıtların sürümü
 export const DEFAULTS = [
   ['temel','Temel ihtiyaç','ekmek, süt, yumurta, un, şeker, yağ, pirinç, makarna, bakliyat, peynir, zeytin, yoğurt, bal, salça, konserve, baharat'],
   ['et','Et, tavuk, balık','kırmızı et, kıyma, tavuk, balık, sucuk, salam, sosis'],
@@ -34,11 +34,17 @@ function move(name, cat) {
 }
 // upd değiştirilmez: iki telefon da aynı sonucu bulur, sonradan yapılan düzeltmeler ezilmez.
 export function upgradeRecord(r) {
-  if (r.del || r.cv >= CV) return r;
-  return {...r, cv: CV, items: r.items.map(i => {
+  if (r.del || r.cv >= RV) return r;
+  return {...r, cv: RV, items: foldDiscounts(r.cv >= CV ? r.items : r.items.map(i => {
     const cat = move(i.name, i.cat);
     return cat === i.cat ? i : {...i, cat, ...(i.cn ? {cn: DEFAULTS.find(c => c.id === cat).name} : {})};
-  })};
+  }))};
+}
+// Eskiden ayrı ürün gibi kaydedilen indirim satırları ürününe işlenir; toplam değişmez.
+function foldDiscounts(items) {
+  const out = [];
+  for (const i of items) if (!(i.price < 0 && DISC.test(ascii(i.name)) && discount(out, ascii(i.name), -i.price))) out.push({...i});
+  return out;
 }
 // Kullanıcının eklediği, adını veya açıklamasını değiştirdiği kategoriler korunur; sildikleri geri gelmez.
 export function upgradeSettings(s) {
