@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Fiş defteri</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Fişin fotoğrafını çekin, harcamalarınızı kategorilere ayırın. Hesap gerekmez, kayıtlar telefonunuzda kalır.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' data:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Fiş defteri">
+<meta name="theme-color" content="#ffd21f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1903" media="(prefers-color-scheme: dark)">
+<style>
+@font-face{font-family:'Archivo';src:url(fonts/archivo-latin-ext-standard-normal.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-17F,U+20A0-20CF}
+@font-face{font-family:'Archivo';src:url(fonts/archivo-latin-standard-normal.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2000-206F,U+2212}
+@font-face{font-family:'Red Hat Mono';src:url(fonts/red-hat-mono-latin-ext-400-normal.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-17F,U+20A0-20CF}
+@font-face{font-family:'Red Hat Mono';src:url(fonts/red-hat-mono-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2000-206F,U+2212}
+@font-face{font-family:'Red Hat Mono';src:url(fonts/red-hat-mono-latin-ext-700-normal.woff2) format('woff2');font-weight:600 700;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-17F,U+20A0-20CF}
+@font-face{font-family:'Red Hat Mono';src:url(fonts/red-hat-mono-latin-700-normal.woff2) format('woff2');font-weight:600 700;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2000-206F,U+2212}
+:root{color-scheme:light dark;--bg:light-dark(#ffd21f,#1c1903);--ink:light-dark(#16140a,#fff6cf);--paper:light-dark(#fffefa,#2b2710);--soft:light-dark(#6a6552,#b9b08a);--line:light-dark(#d9d5c4,#4b4522);--btn:light-dark(#16140a,#ffd21f);--btnink:light-dark(#fff,#16140a);--red:light-dark(#c8101e,#ff7a72);--mono:"Red Hat Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(120px + env(safe-area-inset-bottom,0px));display:grid;gap:28px}
+h1,h2{font-stretch:78%;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:26px}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button,.pick{min-height:44px;border:0;border-radius:8px;background:none;cursor:pointer;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+input,select{min-height:44px;width:100%;border:1.5px solid var(--line);border-radius:8px;background:var(--paper);padding:8px 10px;font-size:16px}
+:focus-visible,.pick:focus-within{outline:3px solid var(--red);outline-offset:2px}
+.main{background:var(--btn);color:var(--btnink)}
+.edge{border:2px solid var(--ink)}
+.link{text-decoration:underline;text-underline-offset:3px;padding-inline:8px}
+.danger{color:var(--red)}
+.pick{position:relative}.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0;height:100%}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px}
+.seg{display:flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden;width:fit-content;max-width:100%}.seg button{border-radius:0;outline-offset:-4px}.seg button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}.seg button:disabled{opacity:.4}
+.month{display:flex;align-items:center;gap:4px}.month b{min-width:8.5em;text-align:center;font-size:18px}.month button{font-size:24px;width:44px;padding:0}
+.month button:disabled{opacity:.3}
+.note{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:8px}
+.cols{display:grid;gap:32px;align-items:start}
+@media(min-width:820px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px}main{padding-top:32px}}
+.paper{background:var(--paper);padding:30px 20px 38px;font-family:var(--mono);--z:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;-webkit-mask:var(--z);mask:var(--z)}
+.paper .sum{font-size:clamp(34px,10.5vw,52px);font-weight:700;line-height:1.1;letter-spacing:-.04em;margin:2px 0 6px}
+.paper p{color:var(--soft);font-size:14px}
+.dash{border:0;border-top:2px dashed var(--line);margin:18px 0 8px}
+.cat{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;gap:4px 12px;padding:9px 6px;text-align:left;font-weight:600;border-radius:4px}
+.cat i{grid-column:1/-1;height:8px;background:var(--line)}.cat i u{display:block;height:100%;background:var(--ink)}
+.cat[aria-pressed=true]{background:var(--btn);color:var(--btnink)}.cat[aria-pressed=true] u{background:var(--red)}
+.limit{height:12px;background:var(--line);margin:10px 0 4px}.limit u{display:block;height:100%;background:var(--red)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+#list{margin-top:12px;border-top:2px solid var(--ink)}
+.row{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:12px;width:100%;text-align:left;align-items:center;padding:12px 2px;border-bottom:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:0;font-weight:400}
+.row b,.row small{display:block;overflow-wrap:anywhere}.row small{font-size:14px;opacity:.8}.row time{font-weight:700;line-height:1.15}
+.num{font-family:var(--mono);font-weight:600;white-space:nowrap}
+.empty{padding:28px 0;max-width:42ch}
+.bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:16px;border-bottom:2px solid var(--ink)}
+.bars button{flex-direction:column;justify-content:flex-end;height:190px;padding:0;border-radius:0;font-size:14px;gap:4px}
+.bars u{display:block;width:100%;background:var(--ink);opacity:.4}.bars [aria-current=true] u{opacity:1}
+.bars span{padding-bottom:6px}.bars .num{font-size:13px;letter-spacing:-.05em}
+.dock{position:fixed;inset:auto 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);display:flex;gap:10px;justify-content:center;border-top:2px solid var(--ink);z-index:2}
+.dock .main{flex:1;max-width:380px;min-height:54px;font-size:18px}.dock .edge{min-height:54px}
+dialog{border:0;padding:0;width:min(720px,100%);max-width:100%;max-height:100%;margin:auto;background:var(--paper);color:var(--ink);border-radius:12px}
+dialog::backdrop{background:#0009}
+.note span{flex:1 1 240px}.note button{color:inherit}#rshot summary{min-height:44px;display:flex;align-items:center;font-weight:600;text-decoration:underline;cursor:pointer}#rimg{display:block;width:100%}
+.in{padding:calc(22px + env(safe-area-inset-top,0px)) 18px calc(22px + env(safe-area-inset-bottom,0px));display:grid;gap:16px}
+@media(max-width:600px){dialog{height:100%;border-radius:0}.dock .edge{padding-inline:10px}}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:600}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 7em 44px;gap:8px;padding:12px 0;border-bottom:2px dashed var(--line)}
+.item select{grid-column:1/3}.item .p{text-align:right;font-family:var(--mono)}.item button{padding:0;font-size:22px}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.crow .d{grid-column:1/-1;font-size:16px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;font:700 24px var(--mono)}
+.warn{border:2px solid var(--red);border-radius:8px;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+#shot{display:block;max-width:100%;max-height:46vh;margin:auto;border-radius:6px}
+.prog{height:6px;background:var(--line);overflow:hidden}.prog u{display:block;height:100%;width:35%;background:var(--red);transition:width .3s}
+.end{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;z-index:3;width:max-content;max-width:calc(100% - 32px);min-height:48px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Fiş defteri</h1>
+    <div class="month"><button id="prev" aria-label="Önceki ay">‹</button><b id="mname"></b><button id="next" aria-label="Sonraki ay">›</button></div>
+  </div>
+  <div class="note" id="note" role="status" hidden><span id="ntext"></span><button class="link" id="nbtn" hidden></button><button id="nx" aria-label="Kapat" hidden>×</button></div>
+  <div class="cols">
+    <section>
+      <div class="seg" id="view" role="group" aria-label="Gösterilen defter" style="margin-bottom:16px"><button data-v="me">Kişisel</button><button data-v="us">Ortak</button><button data-v="all">Hepsi</button></div>
+      <div class="paper">
+        <p>Bu ay toplam harcama</p>
+        <div class="sum" id="sum">–</div>
+        <p id="cmp"></p>
+        <div id="lim"></div>
+        <hr class="dash">
+        <div id="cats"></div>
+      </div>
+      <div class="acts">
+        <button class="edge" id="setbtn">Kategoriler ve bütçe</button>
+        <button class="edge" id="bakbtn">Yedek ve paylaşım</button>
+        <button class="edge" id="csv" hidden>Ayı Excel için indir</button>
+      </div>
+    </section>
+    <section>
+      <div class="head"><h2 id="ltitle">Fişler</h2><button class="link" id="clear" hidden>Tüm fişleri göster</button></div>
+      <input id="q" type="search" placeholder="Mağaza veya ürün ara" aria-label="Mağaza veya ürün ara">
+      <div id="list"></div>
+    </section>
+  </div>
+  <section><h2>Son altı ay</h2><div class="bars" id="bars"></div></section>
+</main>
+<div class="dock">
+  <label class="pick main">Fiş çek<input type="file" id="cam" accept="image/*" capture="environment"></label>
+  <label class="pick edge">Fotoğraf seç<input type="file" id="gal" accept="image/*"></label>
+  <button class="edge" id="man">Elle ekle</button>
+</div>
+
+<dialog id="scan" aria-labelledby="st"><div class="in">
+  <h2 id="st">Fiş okunuyor</h2>
+  <img id="shot" alt="Çektiğiniz fiş">
+  <div class="prog" id="prog"><u></u></div>
+  <p id="smsg" role="status"></p>
+  <div class="end"><button class="edge" id="scancel">Vazgeç</button><button class="edge" id="sman" hidden>Elle gir</button><button class="edge" id="sturn" hidden>Çevirip dene</button><button class="main" id="sretry" hidden>Tekrar dene</button></div>
+</div></dialog>
+
+<dialog id="rev" aria-labelledby="rt"><form class="in" id="rform" novalidate>
+  <h2 id="rt">Fişi kontrol edin</h2>
+  <p id="rhint" class="warn" hidden></p>
+  <div class="two">
+    <label class="f">Mağaza<input id="rstore" maxlength="80" autocomplete="off"></label>
+    <label class="f">Tarih<input id="rdate" type="date"></label>
+  </div>
+  <div><div class="seg" id="book" role="group" aria-label="Kaydedilecek defter"><button type="button" data-v="me">Kişisel</button><button type="button" data-v="us">Ortak</button></div><p id="bhint" style="font-size:14px;margin-top:6px"></p></div>
+  <details id="rshot"><summary>Fişin fotoğrafını göster</summary><img id="rimg" alt="Okunan fiş"></details>
+  <div id="items"></div>
+  <button type="button" class="edge" id="add">Ürün ekle</button>
+  <div class="tot"><span>Toplam</span><span id="rsum"></span></div>
+  <div class="warn" id="diff" hidden><span id="difft"></span><button type="button" class="link" id="fix">Farkı satır olarak ekle</button></div>
+  <p id="rerr" class="danger" role="alert"></p>
+  <div class="end"><button type="button" class="danger" id="rdel" hidden>Fişi sil</button><button type="button" class="edge" id="rcancel">Vazgeç</button><button class="main" id="rsave">Kaydet</button></div>
+</form></dialog>
+
+<dialog id="set" aria-labelledby="sett"><form class="in" id="sform" novalidate>
+  <h2 id="sett">Kategoriler ve bütçe</h2>
+  <div class="two" style="grid-template-columns:repeat(2,minmax(0,1fr));align-items:end"><label class="f">Kişisel aylık bütçe (TL)<input id="sbud" inputmode="decimal" autocomplete="off" placeholder="Yok"></label><label class="f">Ortak aylık bütçe (TL)<input id="ubud" inputmode="decimal" autocomplete="off" placeholder="Yok"></label></div>
+  <label class="f">Adınız (ortak defterde görünür)<input id="sme" maxlength="40" autocomplete="off"></label>
+  <p>Açıklamaya ürün veya marka adlarını virgülle ayırarak yazın; fişteki ürünler bu kelimelere göre ayrılır.</p>
+  <div id="crows"></div>
+  <button type="button" class="edge" id="cadd">Kategori ekle</button>
+  <p id="serr" class="danger" role="alert"></p>
+  <div class="end"><button type="button" class="edge" id="scan2">Vazgeç</button><button class="main" id="ssave">Kaydet</button></div>
+</form></dialog>
+<dialog id="bak" aria-labelledby="bt"><div class="in">
+  <h2 id="bt">Yedek ve paylaşım</h2>
+  <p>Kayıtlar yalnızca bu telefonda durur. Telefon değişirse ya da silinirse yedekten geri yüklersiniz.</p>
+  <button class="main" id="bfull">Tam yedek al</button>
+  <p>Ortak defteri iki telefonda eşitlemek için dosyayı birbirinize gönderip yükleyin. Kişisel fişler bu dosyaya girmez.</p>
+  <button class="edge" id="bshare">Ortak defteri gönder</button>
+  <label class="pick edge">Dosyadan yükle<input type="file" id="bfile" accept=".txt,.json,text/plain,application/json"></label>
+  <p id="bmsg" class="warn" role="status"></p>
+  <div class="end"><button class="edge" id="bclose">Kapat</button><button class="main" id="bok" hidden>İçe aktar</button></div>
+</div></dialog>
+<div id="toast" role="status" hidden><span></span><button class="link" hidden>Geri al</button></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

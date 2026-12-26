@@ -1,0 +1,144 @@
+// OCR metninden mağaza, tarih, toplam ve ürünleri çıkarır. Tutarlar kuruştur.
+export const ascii = s => String(s ?? '').toLocaleUpperCase('tr').replace(/[İIÎ]/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C').replace(/[ÂÁ]/g, 'A');
+const words = s => ascii(s).replace(/[^A-Z0-9]+/g, ' ').trim();
+
+const KEYS = {
+  market: 'et kiyma kusbasi tavuk pilic but balik hamsi somon ton balik sucuk salam sosis pastirma peynir kasar labne lor domates biber patates sogan salatalik patlican kabak havuc marul maydanoz limon elma muz portakal mandalina uzum cilek karpuz kavun armut nar avokado pirinc bulgur makarna eriste mercimek nohut fasulye barbunya salca konserve zeytin recel bal pekmez tahin yogurt kefir kaymak tereyag margarin mantar ispanak roka brokoli baharat karabiber pul biber ketcap mayonez sirke corba mama',
+  temel: 'ekmek somun francala lavas sut yumurta su damacana un seker toz seker kup seker yag aycicek aycicek yag zeytinyag tuz maya deterjan camasir bulasik yumusatici camasir suyu domestos cif fairy pril ariel omo persil bingo tuvalet kagit havlu pecete mendil bebek bezi prima molfix sleepy sabun sampuan dis macun dis fircasi colgate ipana signal cop poset cop torba sunger islak mendil ped orkid stre folyo buzdolabi poset',
+  abur: 'cips lays ruffles doritos cheetos pringles patos cipso kraker cubuk biskuvi burcak potibor cerez kuruyemis findik fistik badem ceviz kaju cekirdek leblebi misir patlamis misir sakiz falim vivident first gofret popkek kek browni halley biskrem negro oreo',
+  tatli: 'cikolata cikolatali dondurma magnum cornetto carte dor pasta baklava kunefe sutlac puding jole lokum helva sekerleme jelibon haribo bonibon milka ulker cikolata albeni metro karam snickers twix kinder nutella sarelle tatli waffle donut profiterol supangle eti canga',
+  icecek: 'cola kola coca pepsi fanta sprite gazoz yedigun schweppes ice tea fuse lipton meyve suyu cappy dimes nektar soda maden suyu beypazari kizilay uludag cay caykur dogadan dogus kahve nescafe jacobs kurukahveci mehmet efendi redbull enerji icecek monster ayran bira efes tuborg bomonti sarap raki votka viski limonata salgam',
+  sigara: 'sigara marlboro parliament winston camel kent tekel lark muratti samsun maltepe chesterfield lucky strike rothmans pall mall davidoff viceroy west monte carlo tutun makaron cakmak iqos heets',
+  benzin: 'benzin kursunsuz kursunsuz 95 motorin dizel eurodizel mazot lpg otogaz vmax v power ultra force akaryakit sarj',
+  yemek: 'doner durum lahmacun pide kebap iskender menu burger hamburger pizza tost corbasi adana urfa porsiyon izgara kofte ekmek kofte latte espresso cappuccino americano filtre kahve turk kahvesi',
+  saglik: 'ilac parol aspirin vitamin krem deodorant parfum ruj maskara oje kolonya nemlendirici gunes kremi tiras gillette bant maske tablet surup',
+  giyim: 'gomlek pantolon tisort t shirt kazak ceket mont elbise etek corap ayakkabi bot terlik kemer canta sapka atki eldiven pijama sort jean kot',
+  diger: 'poset alisveris poseti ampul pil kargo'
+};
+const STORES = [
+  ['BIM', 'BİM'], ['A101', 'A101'], ['A 101', 'A101'], ['SOK MARKET', 'ŞOK'], ['SOK', 'ŞOK'], ['MIGROS', 'Migros'], ['MACROCENTER', 'Macrocenter'], ['CARREFOUR', 'CarrefourSA'], ['HAKMAR', 'Hakmar'], ['FILE MARKET', 'File Market'], ['METRO GROSMARKET', 'Metro'], ['TARIM KREDI', 'Tarım Kredi'], ['KIM MARKET', 'Kim Market'], ['ONUR MARKET', 'Onur Market'], ['HAPPY CENTER', 'Happy Center'], ['BIZIM TOPTAN', 'Bizim Toptan'],
+  ['PETROL OFISI', 'Petrol Ofisi', 'benzin'], ['SHELL', 'Shell', 'benzin'], ['OPET', 'Opet', 'benzin'], ['TOTAL', 'Total', 'benzin'], ['AYTEMIZ', 'Aytemiz', 'benzin'], ['LUKOIL', 'Lukoil', 'benzin'], ['TURKIYE PETROLLERI', 'TP', 'benzin'], ['AKARYAKIT', '', 'benzin'], ['PETROL', '', 'benzin'],
+  ['ECZANE', '', 'saglik'], ['GRATIS', 'Gratis', 'saglik'], ['WATSONS', 'Watsons', 'saglik'], ['ROSSMANN', 'Rossmann', 'saglik'],
+  ['LC WAIKIKI', 'LC Waikiki', 'giyim'], ['DEFACTO', 'DeFacto', 'giyim'], ['KOTON', 'Koton', 'giyim'], ['FLO', 'FLO', 'giyim'],
+  ['BURGER KING', 'Burger King', 'yemek'], ['MCDONALD', "McDonald's", 'yemek'], ['STARBUCKS', 'Starbucks', 'yemek'], ['DOMINO', "Domino's", 'yemek'], ['RESTAURANT', '', 'yemek'], ['RESTORAN', '', 'yemek'], ['LOKANTA', '', 'yemek'], ['KAFE', '', 'yemek'], ['CAFE', '', 'yemek'], ['KEBAP', '', 'yemek'],
+  ['PASTANE', '', 'tatli'], ['TEKEL', '', '']
+];
+const hasPhrase = (t, p) => (' ' + t + ' ').includes(' ' + p + ' ');
+
+// Çok kelimeli eşleşme ve uzun kelime önceliklidir; "çay" gibi kısa kelimeler tam tutmalıdır.
+function score(t, key) {
+  if (!key) return 0;
+  if (hasPhrase(t, key)) return key.length + 3 + (key.includes(' ') ? 4 : 0);
+  if (key.length >= 4 && (' ' + t).includes(' ' + key)) return key.length;
+  return 0;
+}
+const PHRASES = ['TON BALIK', 'TOZ SEKER', 'KUP SEKER', 'CAMASIR SUYU', 'PUL BIBER', 'AYCICEK YAG', 'TUVALET KAGIT', 'BEBEK BEZI', 'DIS MACUN', 'DIS FIRCASI', 'COP POSET', 'COP TORBA', 'ISLAK MENDIL', 'PATLAMIS MISIR', 'MEYVE SUYU', 'MADEN SUYU', 'ICE TEA', 'ENERJI ICECEK', 'TURK KAHVESI', 'FILTRE KAHVE', 'V POWER', 'GUNES KREMI', 'T SHIRT', 'CARTE DOR', 'BUZDOLABI POSET', 'KOFTE EKMEK', 'LUCKY STRIKE', 'PALL MALL', 'MONTE CARLO', 'EKMEK KOFTE', 'ALISVERIS POSETI', 'KURUSUNSUZ 95', 'ULTRA FORCE'];
+const TABLE = Object.entries(KEYS).flatMap(([id, k]) => {
+  k = ' ' + ascii(k) + ' ';
+  const out = [];
+  for (const p of PHRASES) if (k.includes(' ' + p + ' ')) { out.push([id, p]); k = k.replace(' ' + p + ' ', ' '); }
+  return out.concat(k.trim().split(/\s+/).map(w => [id, w]));
+});
+function near(a, b) {
+  if (a === b) return 1;
+  const g = s => { const o = new Set(); s = s.replace(/ /g, ''); for (let i = 0; i < s.length - 1; i++) o.add(s.slice(i, i + 2)); return o; };
+  const x = g(a), y = g(b); let n = 0;
+  for (const i of x) if (y.has(i)) n++;
+  return 2 * n / (x.size + y.size || 1);
+}
+// Önce elle düzeltilen ürünler (yakın yazımlar dahil), sonra kategori açıklamaları, sonra hazır liste, sonra mağaza türü.
+export function categorize(name, {cats, rules = {}, storeCat = ''}) {
+  const t = words(name), ok = id => cats.some(c => c.id === id);
+  let best = 0, id = '';
+  for (const [k, v] of Object.entries(rules)) if (ok(v)) { const s = near(words(k), t); if (s > best) best = s, id = v; }
+  if (best >= .8) return id;
+  best = 0; id = '';
+  for (const c of cats) for (const k of [c.name, ...String(c.desc || '').split(/[,;]| ve /)]) { const s = score(t, words(k)) * 1.2; if (s > best) best = s, id = c.id; }
+  for (const [c, k] of TABLE) if (ok(c)) { const s = score(t, k); if (s > best) best = s, id = c; }
+  if (best) return id;
+  return ok(storeCat) ? storeCat : ok('diger') ? 'diger' : cats[0].id;
+}
+
+const fixDigits = s => s.replace(/[OoQD]/g, '0').replace(/[Il|]/g, '1').replace(/S/g, '5').replace(/B/g, '8');
+const PRICE = /(-\s?)?[*×¥₺#+"'“”‘’«»xX]{0,2}\s?((?:[\dOoQIl|SB]{1,3}(?:[. ][\dOoQIl|SB]{3})+|[\dOoQIl|SB]{1,6})\s?[.,]\s?[\dOoQIl|SB]{2})\s?(-)?\s*(?:TL|₺|TRY)?[\s.,:;'"*|)\]]*[A-Z]?\s*$/;
+export function priceAtEnd(line) {
+  const m = line.match(PRICE);
+  if (!m || (m[2].match(/\d/g) || []).length < 2) return null;
+  const before = line[m.index - 1];
+  if (before && /[\d:/]/.test(before) && !/^[\s*-]/.test(m[0])) return null;
+  const d = fixDigits(m[2]).replace(/\D/g, '');
+  return {value: +d * (m[1] || m[3] ? -1 : 1), rest: line.slice(0, m.index).trim(), digits: d};
+}
+const SKIP = /\bARA ?T[O0]P|KDV|K\.D\.V|\bSAAT\b|\bTARIH|\bF[I1]S ?N[O0]|\bEKU\b|\bZ ?N[O0]\b|MERSIS|V\.? ?D\.?[ :]|VERGI|\bVKN\b|\bTCKN\b|KASIYER|\bKASA\b|\bTEL\b|TELEFON|\bMAH\b|\bCAD\b|\bSOK\.|\bNO[:.]|WWW|\.COM|TUTAR KARSILIGI|MATRAH|PUAN|BAKIYE|MUSTERI|ISLEM|PLAKA|POMPA/;
+const TOTAL = /\bT[O0]PL?[AL]?A?M\b|\bGENEL T|ODENECEK|\bT[O0]PLAM/;
+const END = /\bNAK[I1]T\b|KRED[I1]|BANKA|\bKART\b|PARA USTU|TESEKKUR|ALINAN/;
+const DISC = /IND[I1]R[I1]M|ISKONTO|KAMPANYA|\bIND\b/;
+// "2 AD X 12,50" adet satırıdır; "1L x45,50" ise yıldızı x okunmuş fiyattır, o yüzden boşluk aranır.
+const QTY = /(?:^|\s)(\d+(?:[.,]\d+)?)(?:\s*(?:ADET|AD|KG|GR|LT|L|M)\.?\s*[Xx×]\s+|\s?[Xx×]\s?)[*₺]?\d{1,3}(?:[.]?\d{3})*[.,]\d{2}(?:\s*(?:TL)?\s?\/\s?\w+)?/i;
+
+function clean(s) {
+  s = s.replace(/[%]\s?[\dOoIl]{1,2}\b.*$/, '').replace(/^[^\p{L}\d]+/u, '').replace(/[^\p{L}\d)%]+$/u, '').replace(/^\d{6,}\s*/, '').replace(/\s{2,}/g, ' ').trim();
+  return s.toLocaleLowerCase('tr').replace(/(^|[\s.(-])(\p{L})/gu, (_, a, b) => a + b.toLocaleUpperCase('tr'));
+}
+const letters = s => (s.match(/\p{L}/gu) || []).length;
+
+export function parseDate(text, today) {
+  for (const m of text.matchAll(/(?<!\d)([0-3]?\d)\s?[./-]\s?([01]?\d)\s?[./-]\s?(20\d\d|\d\d)(?!\d)/g)) {
+    const y = m[3].length === 2 ? '20' + m[3] : m[3], mo = m[2].padStart(2, '0'), d = m[1].padStart(2, '0');
+    const x = new Date(+y, +mo - 1, +d), iso = `${y}-${mo}-${d}`;
+    if (x.getMonth() + 1 === +mo && x.getDate() === +d && iso <= today && +y >= +today.slice(0, 4) - 5) return iso;
+  }
+  return null;
+}
+
+export function parseReceipt(text, {cats, rules, today}) {
+  const lines = text.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  // Mağaza adı fişin ilk satırlarındadır.
+  let store = '', storeCat = '';
+  const head = lines.slice(0, 8);
+  for (const l of head) {
+    const w = words(l), s = STORES.find(([k]) => hasPhrase(w, k) || k.length > 5 && w.includes(k));
+    if (s) { if (s[1]) store = s[1]; storeCat = s[2] || ''; if (!store) store = clean(l); break; }
+  }
+  if (!store) { const l = head.find(l => letters(l) >= 4 && letters(l) / l.length > .6 && !SKIP.test(ascii(l)) && !priceAtEnd(l)); store = l ? clean(l) : ''; }
+
+  const items = [];
+  let printed = null, pending = '', after = false;
+  for (const raw of lines) {
+    const l = raw.replace(/%\s?[\dOoIl]{1,2}(?=\s|$|\*)/g, ' ').replace(/\s+/g, ' ').trim();
+    const a = ascii(l), p = priceAtEnd(l), isSub = /ARA ?T[O0]P/.test(a);
+    if (!isSub && TOTAL.test(a) && !/KDV/.test(a)) { if (p && (printed == null || /GENEL|ODENECEK/.test(a))) printed = p.value; if (p || items.length) after = true; pending = ''; continue; }
+    if (after) continue;
+    if (END.test(a) && items.length) { after = true; continue; }
+    if (DISC.test(a)) { if (p && items.length) items.at(-1).price -= Math.abs(p.value); pending = ''; continue; }
+    if (SKIP.test(a) || /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(l)) { pending = ''; continue; }
+    const q = l.match(QTY);
+    if (q) {
+      const name = clean(l.slice(0, q.index)), tail = l.slice(q.index + q[0].length), tp = priceAtEnd(tail);
+      if (tp && letters(name) >= 2) { items.push({name, price: tp.value, digits: tp.digits}); pending = ''; }
+      else if (tp && pending) { items.push({name: pending, price: tp.value, digits: tp.digits}); pending = ''; }
+      else if (letters(name) >= 3) pending = name;
+      continue;
+    }
+    if (p) {
+      // Yanlış okunan KDV oranı ("%20" yerine "$20", "820") adın sonundan atılır.
+      const name = clean(p.rest.replace(/\s[*$%#&S34589]{1,3}(?:0?1|0?8|10|18|20)$/, ''));
+      if (/^[\d ]*(AD|ADET|KG|LT|GR)[\dX ]*$/.test(words(name))) continue; // rakamı okunamamış adet satırı
+      if (letters(name) >= 2) items.push({name, price: p.value, digits: p.digits});
+      else if (pending) items.push({name: pending, price: p.value, digits: p.digits});
+      pending = '';
+    } else pending = letters(l) >= 3 ? clean(l) : '';
+  }
+  // "*45,50" bazen "445,50" okunur. Tek satırdaki fazla ilk rakam toplamı tam açıklıyorsa düzelt.
+  const sum = () => items.reduce((s, i) => s + i.price, 0);
+  if (printed != null && sum() !== printed) {
+    const fix = items.map(i => ({i, d: i.price - (i.price - +i.digits + +i.digits.slice(1))})).filter(x => x.i.digits.length > 3 && x.d > 0 && sum() - x.d === printed);
+    if (fix.length === 1) fix[0].i.price -= fix[0].d;
+  }
+  const all = lines.join('\n');
+  return {
+    store, date: parseDate(all, today), printed,
+    items: items.filter(i => i.price).map(({name, price}) => ({name, price, cat: categorize(name, {cats, rules, storeCat})})),
+    exact: printed != null && items.length > 0 && sum() === printed
+  };
+}
