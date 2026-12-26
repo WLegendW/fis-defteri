@@ -340,6 +340,8 @@ async function start() {
   if ('serviceWorker' in navigator) {
     try {
       await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+      // İlk açılışta denetim biraz geç başlar; beklenmezse okuma dosyaları önbelleğe girmez.
+      if (!navigator.serviceWorker.controller) await new Promise(r => { navigator.serviceWorker.addEventListener('controllerchange', r, {once: true}); setTimeout(r, 10000); });
       // Okuma dosyaları ilk açılışta indirilir ki sonra internetsiz de fiş okunabilsin.
       if (!kept('fis-ocr') && navigator.serviceWorker.controller) { await getWorker(); keep('fis-ocr', 1); toast('Uygulama internetsiz kullanıma hazır'); }
     } catch {}
