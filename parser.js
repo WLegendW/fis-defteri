@@ -3,22 +3,25 @@ export const ascii = s => String(s ?? '').toLocaleUpperCase('tr').replace(/[İI�
 const words = s => ascii(s).replace(/[^A-Z0-9]+/g, ' ').trim();
 
 const KEYS = {
-  market: 'et kiyma kusbasi tavuk pilic but balik hamsi somon ton balik sucuk salam sosis pastirma peynir kasar labne lor domates biber patates sogan salatalik patlican kabak havuc marul maydanoz limon elma muz portakal mandalina uzum cilek karpuz kavun armut nar avokado pirinc bulgur makarna eriste mercimek nohut fasulye barbunya salca konserve zeytin recel bal pekmez tahin yogurt kefir kaymak tereyag margarin mantar ispanak roka brokoli baharat karabiber pul biber ketcap mayonez sirke corba mama',
-  temel: 'ekmek somun francala lavas sut yumurta su damacana un seker toz seker kup seker yag aycicek aycicek yag zeytinyag tuz maya deterjan camasir bulasik yumusatici camasir suyu domestos cif fairy pril ariel omo persil bingo tuvalet kagit havlu pecete mendil bebek bezi prima molfix sleepy sabun sampuan dis macun dis fircasi colgate ipana signal cop poset cop torba sunger islak mendil ped orkid stre folyo buzdolabi poset',
+  temel: 'domates salca biber salca ekmek somun francala lavas sut yumurta un seker toz seker kup seker yag aycicek aycicek yag zeytinyag tuz maya pirinc bulgur makarna eriste mercimek nohut fasulye barbunya salca konserve ton balik peynir krem peynir kasar labne lor zeytin recel bal pekmez tahin yogurt kefir kaymak tereyag margarin baharat karabiber pul biber ketcap mayonez sirke corba',
+  et: 'et kiyma kusbasi tavuk pilic but kanat bonfile pirzola balik hamsi somon levrek cipura sucuk salam sosis pastirma jambon ciger',
+  sebze: 'sebze meyve domates biber patates sogan sarimsak salatalik patlican kabak havuc marul maydanoz dereotu nane limon elma muz portakal mandalina uzum cilek karpuz kavun armut nar avokado kivi seftali kayisi erik kiraz mantar ispanak pirasa lahana karnabahar roka brokoli',
+  temizlik: 'deterjan camasir bulasik yumusatici camasir suyu domestos cif fairy pril ariel omo persil bingo yuzey temizleyici tuvalet kagit kagit havlu havlu kagit havlu pecete mendil sabun sampuan dus jeli dis macun dis fircasi colgate ipana signal cop poset cop torba sunger ped orkid stre folyo buzdolabi poset ilac parol aspirin vitamin krem deodorant parfum ruj maskara oje kolonya nemlendirici gunes kremi tiras gillette bant maske tablet surup',
+  ev: 'zuccaciye tabak bardak bardag cay bardag su bardag kahve fincan fincan kupa surahi tencere tava kasik catal bicak kase tepsi saklama kab termos ampul pil duracell varta priz uzatma kablo mum vazo nevresim yastik battaniye supurge kova aski',
+  bebek: 'bebek bebek bezi prima molfix sleepy islak mendil mama biberon emzik',
   abur: 'cips lays ruffles doritos cheetos pringles patos cipso kraker cubuk biskuvi burcak potibor cerez kuruyemis findik fistik badem ceviz kaju cekirdek leblebi misir patlamis misir sakiz falim vivident first gofret popkek kek browni halley biskrem negro oreo',
   tatli: 'cikolata cikolatali dondurma magnum cornetto carte dor pasta baklava kunefe sutlac puding jole lokum helva sekerleme jelibon haribo bonibon milka ulker cikolata albeni metro karam snickers twix kinder nutella sarelle tatli waffle donut profiterol supangle eti canga',
-  icecek: 'cola kola coca pepsi fanta sprite gazoz yedigun schweppes ice tea fuse lipton meyve suyu cappy dimes nektar soda maden suyu beypazari kizilay uludag cay caykur dogadan dogus kahve nescafe jacobs kurukahveci mehmet efendi redbull enerji icecek monster ayran bira efes tuborg bomonti sarap raki votka viski limonata salgam',
+  icecek: 'su damacana elma suyu portakal suyu visne suyu seftali suyu kayisi suyu nar suyu limon suyu uzum suyu havuc suyu cola kola coca pepsi fanta sprite gazoz yedigun schweppes ice tea fuse lipton meyve suyu cappy dimes nektar soda maden suyu beypazari kizilay uludag cay caykur dogadan dogus kahve nescafe jacobs kurukahveci mehmet efendi redbull enerji icecek monster ayran bira efes tuborg bomonti sarap raki votka viski limonata salgam',
   sigara: 'sigara marlboro parliament winston camel kent tekel lark muratti samsun maltepe chesterfield lucky strike rothmans pall mall davidoff viceroy west monte carlo tutun makaron cakmak iqos heets',
   benzin: 'benzin kursunsuz kursunsuz 95 motorin dizel eurodizel mazot lpg otogaz vmax v power ultra force akaryakit sarj',
-  yemek: 'doner durum lahmacun pide kebap iskender menu burger hamburger pizza tost corbasi adana urfa porsiyon izgara kofte ekmek kofte latte espresso cappuccino americano filtre kahve turk kahvesi',
-  saglik: 'ilac parol aspirin vitamin krem deodorant parfum ruj maskara oje kolonya nemlendirici gunes kremi tiras gillette bant maske tablet surup',
+  yemek: 'tavuk doner et doner doner durum lahmacun pide kebap iskender menu burger hamburger pizza tost corbasi adana urfa porsiyon izgara kofte ekmek kofte latte espresso cappuccino americano filtre kahve turk kahvesi',
   giyim: 'gomlek pantolon tisort t shirt kazak ceket mont elbise etek corap ayakkabi bot terlik kemer canta sapka atki eldiven pijama sort jean kot',
-  diger: 'poset alisveris poseti ampul pil kargo'
+  diger: 'poset alisveris poseti kargo'
 };
 const STORES = [
   ['BIM', 'BİM'], ['A101', 'A101'], ['A 101', 'A101'], ['SOK MARKET', 'ŞOK'], ['SOK', 'ŞOK'], ['MIGROS', 'Migros'], ['MACROCENTER', 'Macrocenter'], ['CARREFOUR', 'CarrefourSA'], ['HAKMAR', 'Hakmar'], ['FILE MARKET', 'File Market'], ['METRO GROSMARKET', 'Metro'], ['TARIM KREDI', 'Tarım Kredi'], ['KIM MARKET', 'Kim Market'], ['ONUR MARKET', 'Onur Market'], ['HAPPY CENTER', 'Happy Center'], ['BIZIM TOPTAN', 'Bizim Toptan'],
   ['PETROL OFISI', 'Petrol Ofisi', 'benzin'], ['SHELL', 'Shell', 'benzin'], ['OPET', 'Opet', 'benzin'], ['TOTAL', 'Total', 'benzin'], ['AYTEMIZ', 'Aytemiz', 'benzin'], ['LUKOIL', 'Lukoil', 'benzin'], ['TURKIYE PETROLLERI', 'TP', 'benzin'], ['AKARYAKIT', '', 'benzin'], ['PETROL', '', 'benzin'],
-  ['ECZANE', '', 'saglik'], ['GRATIS', 'Gratis', 'saglik'], ['WATSONS', 'Watsons', 'saglik'], ['ROSSMANN', 'Rossmann', 'saglik'],
+  ['ECZANE', '', 'temizlik'], ['GRATIS', 'Gratis', 'temizlik'], ['WATSONS', 'Watsons', 'temizlik'], ['ROSSMANN', 'Rossmann', 'temizlik'],
   ['LC WAIKIKI', 'LC Waikiki', 'giyim'], ['DEFACTO', 'DeFacto', 'giyim'], ['KOTON', 'Koton', 'giyim'], ['FLO', 'FLO', 'giyim'],
   ['BURGER KING', 'Burger King', 'yemek'], ['MCDONALD', "McDonald's", 'yemek'], ['STARBUCKS', 'Starbucks', 'yemek'], ['DOMINO', "Domino's", 'yemek'], ['RESTAURANT', '', 'yemek'], ['RESTORAN', '', 'yemek'], ['LOKANTA', '', 'yemek'], ['KAFE', '', 'yemek'], ['CAFE', '', 'yemek'], ['KEBAP', '', 'yemek'],
   ['PASTANE', '', 'tatli'], ['TEKEL', '', '']
@@ -30,9 +33,12 @@ function score(t, key) {
   if (!key) return 0;
   if (hasPhrase(t, key)) return key.length + 3 + (key.includes(' ') ? 4 : 0);
   if (key.length >= 4 && (' ' + t).includes(' ' + key)) return key.length;
+  // Ek alınca yumuşayan son harf: balık/balığı, kâğıt/kâğıdı, kitap/kitabı
+  const soft = {K: 'G', T: 'D', P: 'B'}[key.at(-1)];
+  if (soft && key.length >= 5 && (' ' + t).includes(' ' + key.slice(0, -1) + soft)) return key.length;
   return 0;
 }
-const PHRASES = ['TON BALIK', 'TOZ SEKER', 'KUP SEKER', 'CAMASIR SUYU', 'PUL BIBER', 'AYCICEK YAG', 'TUVALET KAGIT', 'BEBEK BEZI', 'DIS MACUN', 'DIS FIRCASI', 'COP POSET', 'COP TORBA', 'ISLAK MENDIL', 'PATLAMIS MISIR', 'MEYVE SUYU', 'MADEN SUYU', 'ICE TEA', 'ENERJI ICECEK', 'TURK KAHVESI', 'FILTRE KAHVE', 'V POWER', 'GUNES KREMI', 'T SHIRT', 'CARTE DOR', 'BUZDOLABI POSET', 'KOFTE EKMEK', 'LUCKY STRIKE', 'PALL MALL', 'MONTE CARLO', 'EKMEK KOFTE', 'ALISVERIS POSETI', 'KURUSUNSUZ 95', 'ULTRA FORCE'];
+const PHRASES = ['ELMA SUYU', 'PORTAKAL SUYU', 'VISNE SUYU', 'SEFTALI SUYU', 'KAYISI SUYU', 'NAR SUYU', 'LIMON SUYU', 'UZUM SUYU', 'HAVUC SUYU', 'DOMATES SALCA', 'BIBER SALCA', 'TAVUK DONER', 'ET DONER', 'KREM PEYNIR', 'KAGIT HAVLU', 'HAVLU KAGIT', 'DUS JELI', 'CAY BARDAG', 'SU BARDAG', 'KAHVE FINCAN', 'SAKLAMA KAB', 'YUZEY TEMIZLEYICI', 'TON BALIK', 'TOZ SEKER', 'KUP SEKER', 'CAMASIR SUYU', 'PUL BIBER', 'AYCICEK YAG', 'TUVALET KAGIT', 'BEBEK BEZI', 'DIS MACUN', 'DIS FIRCASI', 'COP POSET', 'COP TORBA', 'ISLAK MENDIL', 'PATLAMIS MISIR', 'MEYVE SUYU', 'MADEN SUYU', 'ICE TEA', 'ENERJI ICECEK', 'TURK KAHVESI', 'FILTRE KAHVE', 'V POWER', 'GUNES KREMI', 'T SHIRT', 'CARTE DOR', 'BUZDOLABI POSET', 'KOFTE EKMEK', 'LUCKY STRIKE', 'PALL MALL', 'MONTE CARLO', 'EKMEK KOFTE', 'ALISVERIS POSETI', 'KURUSUNSUZ 95', 'ULTRA FORCE'];
 const TABLE = Object.entries(KEYS).flatMap(([id, k]) => {
   k = ' ' + ascii(k) + ' ';
   const out = [];
@@ -80,6 +86,11 @@ function clean(s) {
   s = s.replace(/[%]\s?[\dOoIl]{1,2}\b.*$/, '').replace(/^[^\p{L}\d]+/u, '').replace(/[^\p{L}\d)%]+$/u, '').replace(/^\d{6,}\s*/, '').replace(/\s{2,}/g, ' ').trim();
   return s.toLocaleLowerCase('tr').replace(/(^|[\s.(-])(\p{L})/gu, (_, a, b) => a + b.toLocaleUpperCase('tr'));
 }
+// Adet satırı: {q: miktar, u: birim fiyat (kuruş), unit: 'kg' | 'lt' | ''}
+function quantity(s) {
+  const [a, b] = s.split(/[Xx×](?=[^Xx×]*$)/), n = a.match(/\d+(?:[.,]\d+)?/), u = b?.match(/[\d.]*[.,]\d{2}/);
+  return n && u ? {q: +n[0].replace(',', '.'), u: +u[0].replace(/\D/g, ''), unit: /KG/i.test(s) ? 'kg' : /\d\s*LT?\b|\/\s?LT?\b/i.test(s) ? 'lt' : ''} : null;
+}
 const letters = s => (s.match(/\p{L}/gu) || []).length;
 
 export function parseDate(text, today) {
@@ -102,7 +113,7 @@ export function parseReceipt(text, {cats, rules, today}) {
   }
   if (!store) { const l = head.find(l => letters(l) >= 4 && letters(l) / l.length > .6 && !SKIP.test(ascii(l)) && !priceAtEnd(l)); store = l ? clean(l) : ''; }
 
-  const items = [];
+  const items = [], marks = [];
   let printed = null, pending = '', after = false;
   for (const raw of lines) {
     const l = raw.replace(/%\s?[\dOoIl]{1,2}(?=\s|$|\*)/g, ' ').replace(/\s+/g, ' ').trim();
@@ -110,10 +121,11 @@ export function parseReceipt(text, {cats, rules, today}) {
     if (!isSub && TOTAL.test(a) && !/KDV/.test(a)) { if (p && (printed == null || /GENEL|ODENECEK/.test(a))) printed = p.value; if (p || items.length) after = true; pending = ''; continue; }
     if (after) continue;
     if (END.test(a) && items.length) { after = true; continue; }
-    if (DISC.test(a)) { if (p && items.length) items.at(-1).price -= Math.abs(p.value); pending = ''; continue; }
+    if (DISC.test(a)) { if (p && items.length) { items.at(-1).off = (items.at(-1).off || 0) + Math.abs(p.value); items.at(-1).price -= Math.abs(p.value); } pending = ''; continue; }
     if (SKIP.test(a) || /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(l)) { pending = ''; continue; }
     const q = l.match(QTY);
     if (q) {
+      const m = quantity(q[0]); if (m) marks.push({...m, at: items.length});
       const name = clean(l.slice(0, q.index)), tail = l.slice(q.index + q[0].length), tp = priceAtEnd(tail);
       if (tp && letters(name) >= 2) { items.push({name, price: tp.value, digits: tp.digits}); pending = ''; }
       else if (tp && pending) { items.push({name: pending, price: tp.value, digits: tp.digits}); pending = ''; }
@@ -122,7 +134,7 @@ export function parseReceipt(text, {cats, rules, today}) {
     }
     if (p) {
       // Yanlış okunan KDV oranı ("%20" yerine "$20", "820") adın sonundan atılır.
-      const name = clean(p.rest.replace(/\s[*$%#&S34589]{1,3}(?:0?1|0?8|10|18|20)$/, ''));
+      const name = clean(p.rest.replace(/\s[*$%#&Ss34589]{1,3}\s?(?:0?1|0?8|10|18|20)[\s*.,:;'\"“”‘’«»_-]*$/, ''));
       if (/^[\d ]*(AD|ADET|KG|LT|GR)[\dX ]*$/.test(words(name))) continue; // rakamı okunamamış adet satırı
       if (letters(name) >= 2) items.push({name, price: p.value, digits: p.digits});
       else if (pending) items.push({name: pending, price: p.value, digits: p.digits});
@@ -135,10 +147,15 @@ export function parseReceipt(text, {cats, rules, today}) {
     const fix = items.map(i => ({i, d: i.price - (i.price - +i.digits + +i.digits.slice(1))})).filter(x => x.i.digits.length > 3 && x.d > 0 && sum() - x.d === printed);
     if (fix.length === 1) fix[0].i.price -= fix[0].d;
   }
+  // Adet, satır tutarını tam açıklıyorsa yazılır; satır üründen önce de sonra da basılmış olabilir.
+  for (const m of marks) {
+    const it = [items[m.at], items[m.at - 1]].find(i => i && !i.qty && Math.abs(i.price + (i.off || 0) - m.q * m.u) <= 2);
+    if (it && m.q > 0) { it.qty = m.q; it.unit = m.unit; }
+  }
   const all = lines.join('\n');
   return {
     store, date: parseDate(all, today), printed,
-    items: items.filter(i => i.price).map(({name, price}) => ({name, price, cat: categorize(name, {cats, rules, storeCat})})),
+    items: items.filter(i => i.price).map(({name, price, qty, unit}) => ({name, price, ...(qty && (qty !== 1 || unit) ? {qty, unit} : {}), cat: categorize(name, {cats, rules, storeCat})})),
     exact: printed != null && items.length > 0 && sum() === printed
   };
 }

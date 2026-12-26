@@ -1,4 +1,5 @@
 // Kayıtlar bu cihazda (IndexedDB) tutulur. Silinen fişin yerine işaret bırakılır ki eski dosya yüklenince geri gelmesin.
+import {upgradeRecord, upgradeSettings} from './kategori.js';
 let dbp;
 const open = () => dbp ||= new Promise((ok, no) => {
   const r = indexedDB.open('fis-defteri', 1);
@@ -20,16 +21,16 @@ export function cleanRecord(x) {
   const upd = Math.min(x.upd, Date.now());
   if (x.del) return {id: x.id, book: x.book, upd, del: true};
   if (!isDate(x.date) || !Array.isArray(x.items)) return null;
-  const items = x.items.slice(0, 500).filter(i => i && Number.isFinite(i.price)).map(i => ({name: str(i.name, 120) || 'Ürün', price: num(i.price), cat: str(i.cat, 40) || 'diger', ...(i.cn ? {cn: str(i.cn, 40)} : {})}));
+  const items = x.items.slice(0, 500).filter(i => i && Number.isFinite(i.price)).map(i => ({name: str(i.name, 120) || 'Ürün', price: num(i.price), cat: str(i.cat, 40) || 'diger', ...(i.cn ? {cn: str(i.cn, 40)} : {}), ...(i.qty > 0 && i.qty < 1e5 ? {qty: +i.qty} : {}), ...(['kg', 'lt'].includes(i.unit) ? {unit: i.unit} : {})}));
   if (!items.length) return null;
-  return {id: x.id, book: x.book, store: str(x.store, 80) || 'Mağaza', date: x.date, items, at: num(x.at), upd, ...(x.book === 'us' ? {by: str(x.by, 40), dev: str(x.dev, 60)} : {})};
+  return upgradeRecord({id: x.id, book: x.book, ...(x.bill === true ? {bill: true} : {}), ...(x.cv > 0 ? {cv: num(x.cv)} : {}), store: str(x.store, 80) || 'Mağaza', date: x.date, items, at: num(x.at), upd, ...(x.book === 'us' ? {by: str(x.by, 40), dev: str(x.dev, 60)} : {})});
 }
 export function cleanSettings(s) {
   if (!s || !Array.isArray(s.cats)) return null;
   const cats = s.cats.filter(c => c && /^[\w-]{1,40}$/.test(c.id) && str(c.name, 40)).map(c => ({id: c.id, name: str(c.name, 40), desc: str(c.desc, 200)}));
   if (!cats.some(c => c.id === 'diger')) return null;
   const rules = Object.fromEntries(Object.entries(s.rules || {}).filter(([, v]) => cats.some(c => c.id === v)).slice(-1500));
-  return {cats, rules, budget: Math.max(0, num(s.budget)), me: str(s.me, 40), upd: num(s.upd)};
+  return upgradeSettings({...(s.cv > 0 ? {cv: num(s.cv)} : {}), cats, rules, budget: Math.max(0, num(s.budget)), me: str(s.me, 40), upd: num(s.upd)});
 }
 // Aynı fişin iki hali varsa sonra değiştirilen kazanır.
 export function merge(have, incoming) {
