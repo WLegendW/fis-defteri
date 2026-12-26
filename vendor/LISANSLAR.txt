@@ -1,0 +1,3 @@
+tesseract.js 7.0.0 ve tesseract.js-core: Apache-2.0 (https://github.com/naptha/tesseract.js)
+tur.traineddata: Tesseract tessdata, Apache-2.0; paket @tesseract.js-data/tur, MIT
+Archivo ve Red Hat Mono yazı tipleri: SIL Open Font License 1.1
