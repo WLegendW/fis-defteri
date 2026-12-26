@@ -19,7 +19,7 @@ const KEYS = {
   diger: 'poset alisveris poseti kargo'
 };
 const STORES = [
-  ['BIM', 'BİM'], ['A101', 'A101'], ['A 101', 'A101'], ['SOK MARKET', 'ŞOK'], ['SOK', 'ŞOK'], ['MIGROS', 'Migros'], ['MACROCENTER', 'Macrocenter'], ['CARREFOUR', 'CarrefourSA'], ['HAKMAR', 'Hakmar'], ['FILE MARKET', 'File Market'], ['METRO GROSMARKET', 'Metro'], ['TARIM KREDI', 'Tarım Kredi'], ['KIM MARKET', 'Kim Market'], ['ONUR MARKET', 'Onur Market'], ['HAPPY CENTER', 'Happy Center'], ['BIZIM TOPTAN', 'Bizim Toptan'],
+  ['BIM', 'BİM'], ['BIRLESIK', 'BİM'], ['A101', 'A101'], ['A 101', 'A101'], ['SOK MARKET', 'ŞOK'], ['SOK', 'ŞOK'], ['MIGROS', 'Migros'], ['MACROCENTER', 'Macrocenter'], ['CARREFOUR', 'CarrefourSA'], ['HAKMAR', 'Hakmar'], ['FILE MARKET', 'File Market'], ['METRO GROSMARKET', 'Metro'], ['TARIM KREDI', 'Tarım Kredi'], ['KIM MARKET', 'Kim Market'], ['ONUR MARKET', 'Onur Market'], ['HAPPY CENTER', 'Happy Center'], ['BIZIM TOPTAN', 'Bizim Toptan'],
   ['PETROL OFISI', 'Petrol Ofisi', 'benzin'], ['SHELL', 'Shell', 'benzin'], ['OPET', 'Opet', 'benzin'], ['TOTAL', 'Total', 'benzin'], ['AYTEMIZ', 'Aytemiz', 'benzin'], ['LUKOIL', 'Lukoil', 'benzin'], ['TURKIYE PETROLLERI', 'TP', 'benzin'], ['AKARYAKIT', '', 'benzin'], ['PETROL', '', 'benzin'],
   ['ECZANE', '', 'temizlik'], ['GRATIS', 'Gratis', 'temizlik'], ['WATSONS', 'Watsons', 'temizlik'], ['ROSSMANN', 'Rossmann', 'temizlik'],
   ['LC WAIKIKI', 'LC Waikiki', 'giyim'], ['DEFACTO', 'DeFacto', 'giyim'], ['KOTON', 'Koton', 'giyim'], ['FLO', 'FLO', 'giyim'],
@@ -45,6 +45,15 @@ const TABLE = Object.entries(KEYS).flatMap(([id, k]) => {
   for (const p of PHRASES) if (k.includes(' ' + p + ' ')) { out.push([id, p]); k = k.replace(' ' + p + ' ', ' '); }
   return out.concat(k.trim().split(/\s+/).map(w => [id, w]));
 });
+// Aynı uzunlukta ve yalnızca bir harfi farklıysa o harfin yeri, değilse -1
+function oneOff(a, b) { let at = -1; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { if (at >= 0) return -1; at = i; } return at; }
+// Dar fiş yazısında M, W, V, Y, N, H karışır: bilinen bir kelimeye tek harfle uyuyorsa düzeltilir.
+const LOOK = /[MNWVYHK]/;
+const mend = s => s.replace(/\p{L}{6,}/gu, w => {
+  const a = ascii(w); if (a.length !== w.length || TABLE.some(([, k]) => k === a)) return w;
+  for (const [, k] of TABLE) if (k.length === a.length) { const i = oneOff(k, a); if (i >= 0 && LOOK.test(k[i]) && LOOK.test(a[i])) return w.slice(0, i) + k[i] + w.slice(i + 1); }
+  return w;
+});
 function near(a, b) {
   if (a === b) return 1;
   const g = s => { const o = new Set(); s = s.replace(/ /g, ''); for (let i = 0; i < s.length - 1; i++) o.add(s.slice(i, i + 2)); return o; };
@@ -62,6 +71,8 @@ export function categorize(name, {cats, rules = {}, storeCat = ''}) {
   for (const c of cats) for (const k of [c.name, ...String(c.desc || '').split(/[,;]| ve /)]) { const s = score(t, words(k)) * 1.2; if (s > best) best = s, id = c.id; }
   for (const [c, k] of TABLE) if (ok(c)) { const s = score(t, k); if (s > best) best = s, id = c; }
   if (best) return id;
+  // Tek harfi yanlış okunmuş uzun kelimeler ("YUYURTA")
+  for (const w of t.split(' ')) if (w.length >= 6) { const k = TABLE.find(([c, k]) => ok(c) && k.length === w.length && oneOff(k, w) >= 0); if (k) return k[0]; }
   return ok(storeCat) ? storeCat : ok('diger') ? 'diger' : cats[0].id;
 }
 
@@ -75,8 +86,9 @@ export function priceAtEnd(line) {
   const d = fixDigits(m[2]).replace(/\D/g, '');
   return {value: +d * (m[1] || m[3] ? -1 : 1), rest: line.slice(0, m.index).trim(), digits: d};
 }
-const SKIP = /\bARA ?T[O0]P|KDV|K\.D\.V|\bSAAT\b|\bTARIH|\bF[I1]S ?N[O0]|\bEKU\b|\bZ ?N[O0]\b|MERSIS|V\.? ?D\.?[ :]|VERGI|\bVKN\b|\bTCKN\b|KASIYER|\bKASA\b|\bTEL\b|TELEFON|\bMAH\b|\bCAD\b|\bSOK\.|\bNO[:.]|WWW|\.COM|TUTAR KARSILIGI|MATRAH|PUAN|BAKIYE|MUSTERI|ISLEM|PLAKA|POMPA/;
-const TOTAL = /\bT[O0]PL?[AL]?A?M\b|\bGENEL T|ODENECEK|\bT[O0]PLAM/;
+const SKIP = /T[O0]PLA[MN] ?K|\bARA ?T[O0]P|KDV|K\.D\.V|\bSAAT\b|\bTARIH|\bF[I1]S ?N[O0]|\bEKU\b|\bZ ?N[O0]\b|MERSIS|V\.? ?D\.?[ :]|VERGI|\bVKN\b|\bTCKN\b|KASIYER|\bKASA\b|\bTEL\b|TELEFON|\bMAH\b|\bCAD\b|\bSOK\.|\bNO[:.]|WWW|\.COM|TUTAR KARSILIGI|MATRAH|PUAN|BAKIYE|MUSTERI|ISLEM|PLAKA|POMPA/;
+const PAY = /DENECEK|DAH[I1]L ?TUTAR/;
+const TOTAL = /DENECEK|DAH[I1]L ?TUTAR|\bT[O0]PL?[AL]?A?M\b|\bGENEL T|ODENECEK|\bT[O0]PLAM/;
 const END = /\bNAK[I1]T\b|KRED[I1]|BANKA|\bKART\b|PARA USTU|TESEKKUR|ALINAN/;
 export const DISC = /IND[I1]R[I1]M|ISKONTO|KAMPANYA|\bIND\b|\bT[L1I]\.? UZER[I1]NE/;
 // İndirim satırı, adı geçen ürüne ("10 TL UZERINE SIVI D" → "SIVI DET. ..."), ad yoksa hemen üstteki ürüne işlenir.
@@ -92,6 +104,7 @@ const QTY = /(?:^|\s)(\d+(?:[.,]\d+)?)(?:\s*(?:ADET|AD|KG|GR)\.?\s*[Xx×]\s*|\s*
 
 function clean(s) {
   s = s.replace(/[%]\s?[\dOoIl]{1,2}\b.*$/, '').replace(/^[^\p{L}\d]+/u, '').replace(/[^\p{L}\d)%]+$/u, '').replace(/^\d{6,}\s*/, '').replace(/\s{2,}/g, ' ').trim();
+  s = mend(s.replace(/^(?:[^\s\d][^\p{L}\d\s]?\s+)+(?=\p{L}{2,})/u, '')).replace(/(^|\s)[İIl]L(?=\s|$)/g, '$11L').replace(/(\d[.,])S(?=L\b)/g, '$15').replace(/(\s\d{1,2}[05])6$/, '$1G').replace(/(\s\d{2}0)6$/, '$1G');
   return s.toLocaleLowerCase('tr').replace(/(^|[\s.(-])(\p{L})/gu, (_, a, b) => a + b.toLocaleUpperCase('tr'));
 }
 // Adet satırı: {q: miktar, u: birim fiyat (kuruş), unit: 'kg' | 'lt' | ''}
@@ -111,8 +124,10 @@ export function parseDate(text, today) {
   return null;
 }
 
+// Ad ile tutar arasında ayrı duran en çok dört harflik sütun KDV oranıdır; nasıl okunmuş olursa olsun atılır.
+const noVat = l => /T[O0]PL|K[DO0]V/.test(ascii(l)) ? l : l.replace(/(\S)\s{3,}(?!KG|GR|AD|LT)\S{1,4}\s{2,}(?=\S{0,3}\d+\s?[.,\s][.,\s]?\d{2}\D{0,3}$)/i, '$1   ');
 export function parseReceipt(text, {cats, rules, today}) {
-  const lines = text.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const lines = text.split(/\r?\n/).map(noVat).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
   // Mağaza adı fişin ilk satırlarındadır.
   let store = '', storeCat = '';
   const head = lines.slice(0, 8);
@@ -131,17 +146,20 @@ export function parseReceipt(text, {cats, rules, today}) {
   const items = [], marks = [];
   let printed = null, pending = '', after = false;
   for (const raw of lines) {
-    const l = raw.replace(/%\s?[\dOoIl]{1,2}(?=\s|$|\*)/g, ' ').replace(/\s+/g, ' ').trim();
+    const l = raw.replace(/([*«»"“”×]\s?\d{1,4}) (\d{2})$/, '$1,$2').replace(/(\d)\s?[.,]\s?[.,]\s?(\d{2})$/, '$1,$2').replace(/%\s?[\dOoIl]{1,2}\.?(?=\s|$|\*)/g, ' ').replace(/\s+/g, ' ').trim();
     const a = ascii(l), p = priceAtEnd(l), isSub = /ARA ?T[O0]P/.test(a);
-    if (!isSub && TOTAL.test(a) && !/KDV/.test(a)) { if (p && !/HIZMET/.test(a) && (printed == null || /GENEL|ODENECEK/.test(a))) printed = p.value; if (p || items.length) after = true; pending = ''; continue; }
+    if (!isSub && TOTAL.test(a) && (PAY.test(a) || !/\bK[DO0]?V\b|KDV|T[O0]PLA[MN] ?K/.test(a))) { if (p && !/HIZMET/.test(a) && (printed == null || /GENEL/.test(a) || PAY.test(a))) printed = p.value; if (p || items.length) after = true; pending = ''; continue; }
     if (after) continue;
-    if (END.test(a) && items.length) { after = true; continue; }
+    if (END.test(a) && items.length) { if (p && printed == null && /KRED|KART|BANKA/.test(a)) printed = p.value; after = true; continue; }
     if (p && items.length && (DISC.test(a) || p.value < 0)) {
       if (!discount(items, ascii(p.rest), Math.abs(p.value))) items.push({name: clean(p.rest) || 'İndirim', price: -Math.abs(p.value), digits: p.digits});
       pending = ''; continue;
     }
     if (DISC.test(a)) { pending = ''; continue; }
     if (SKIP.test(a) || /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(l)) { pending = ''; continue; }
+    // Adedi okunamamış satır ("Bad X 12.25"): adet sonra tutardan bulunur.
+    const lost = l.match(/^.{0,6}?ad\.?\s*[Xx×]\s*[*₺]?(\d{1,4})[.,](\d{2})\d?\D{0,3}$/i);
+    if (lost && !QTY.test(l)) { marks.push({q: 0, u: +(lost[1] + lost[2]), unit: '', at: items.length}); continue; }
     const q = l.match(QTY);
     if (q) {
       const m = quantity(q[0]); if (m) marks.push({...m, at: items.length});
@@ -153,7 +171,7 @@ export function parseReceipt(text, {cats, rules, today}) {
     }
     if (p) {
       // Yanlış okunan KDV oranı ("%20" yerine "$20", "820") adın sonundan atılır.
-      const name = clean(p.rest.replace(/(?:\s[Xx]\s?(?:[0Oo]{1,2}|0?1|20)|\s0[01]|(?<=\p{L})[Xx4%](?:20|10|0[018]))[\s*.,:;'"-]*$/u, '').replace(/\s[*$%#&Ss34589]{1,3}\s?(?:0{1,2}|0?1|0?8|10|18|20)[\s*.,:;'\"“”‘’«»_-]*$/, ''));
+      const name = clean(p.rest.replace(/\s[^\p{L}\d]{0,4}[SsXxTtYK4]?[1İIl][.,;][^\p{L}\d]*$/u, '').replace(/\s[—-]?\s*(?:[*$%#&£"“”«»<>]{1,2}[\p{L}\d]{0,2}|[SX][f1iıİ])[.,]?$/u, '').replace(/(?:\s[Xx]\s?(?:[0Oo]{1,2}|0?1|20)|\s0[01]|(?<=\p{L})[Xx4%](?:20|10|0[018]))[\s*.,:;'"-]*$/u, '').replace(/\s[*$%#&Ss34589]{1,3}\s?(?:0{1,2}|0?1|0?8|10|18|20)[\s*.,:;'\"“”‘’«»_-]*$/, ''));
       if (/^[\d ]*(AD|ADET|KG|LT|GR)[\dX ]*$/.test(words(name))) continue; // rakamı okunamamış adet satırı
       if (letters(name) >= 2) items.push({name, price: p.value, digits: p.digits});
       else if (pending) items.push({name: pending, price: p.value, digits: p.digits});
@@ -166,13 +184,17 @@ export function parseReceipt(text, {cats, rules, today}) {
     const fix = items.map(i => ({i, d: i.price - (i.price - +i.digits + +i.digits.slice(1))})).filter(x => x.i.digits.length > 3 && x.d > 0 && sum() - x.d === printed);
     if (fix.length === 1) fix[0].i.price -= fix[0].d;
   }
+  // Yıldızı rakam okunmuş tutarı ("473,50") üstündeki adet satırı doğrular.
+  for (const m of marks) { const i = items[m.at]; if (i && m.q && i.price !== Math.round(m.q * m.u) && +i.digits.slice(1) === Math.round(m.q * m.u) && !i.off) { i.price = Math.round(m.q * m.u); i.digits = String(i.price); } }
   // Adet, satır tutarını tam açıklıyorsa yazılır; satır üründen önce de sonra da basılmış olabilir.
   for (const m of marks) {
     // Virgülü okunamayan kilo ("1250 KG") binde bir olarak da denenir.
     for (const q of m.unit && Number.isInteger(m.q) ? [m.q, m.q / 1000] : [m.q]) {
       const it = [items[m.at], items[m.at - 1]].find(i => i && !i.qty && Math.abs(i.price + (i.off || 0) - q * m.u) <= 2);
-      if (it && q > 0) { it.qty = q; it.unit = m.unit; break; }
+      if (it && q > 0) { it.qty = q; it.unit = m.unit; m.ok = true; break; }
     }
+    const nx = items[m.at], full = nx && nx.price + (nx.off || 0), n = Math.round(full / m.u); // birim fiyatta 1 kuruşluk okuma hatası olabilir
+    if (!m.ok && !m.unit && nx && !nx.qty && m.u > 0 && n >= 2 && n <= 48 && Math.abs(full - n * m.u) <= n) nx.qty = n;
   }
   const all = lines.join('\n');
   return {

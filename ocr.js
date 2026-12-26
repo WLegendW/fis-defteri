@@ -45,11 +45,20 @@ export function findPaper(src) {
   if ((x1 - x0) * (y1 - y0) > w * h * .93) return null;
   return {x: x0 / w, y: y0 / h, w: (x1 - x0) / w, h: (y1 - y0) / h, h0: h, rows: y => { const i = Math.min(h - 1, Math.max(0, y * h | 0)); return R[i] < 0 ? null : [(L[i] - 1) / w, (R[i] + 2) / w]; }};
 }
-export function prepare(src, {rot = 0, even = true} = {}) {
+// İyi okunan kelimelerin kapladığı alan (0-1 arası). Zemin de açık renkliyse kâğıt bulunamaz, fişin yeri yazıdan anlaşılır.
+export function textArea(data, W, H) {
+  const ws = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words))).filter(w => w.confidence >= 70 && /[\p{L}\d]{3,}/u.test(w.text));
+  if (ws.length < 8) return null;
+  const drop = Math.floor(ws.length / 25), edge = (k, up) => ws.map(w => w.bbox[k]).sort((a, z) => up ? a - z : z - a)[drop];
+  const tilt = Math.min(.12, Math.abs(Math.tan(data.rotateRadians || 0))), px = W * .015 + tilt * H / 2, py = H * .06 + tilt * W / 2;
+  const x0 = Math.max(0, edge('x0', true) - px), x1 = Math.min(W, edge('x1') + px + W * .025), y0 = Math.max(0, edge('y0', true) - py), y1 = Math.min(H, edge('y1') + py);
+  return {x: x0 / W, y: y0 / H, w: (x1 - x0) / W, h: (y1 - y0) / H};
+}
+export function prepare(src, {rot = 0, even = true, crop = null, stretch = 1} = {}) {
   if (rot) { const c = canvas(rot % 2 ? src.height : src.width, rot % 2 ? src.width : src.height), x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 2); x.drawImage(src, -src.width / 2, -src.height / 2); src = c; }
-  const box = findPaper(src), b = box || {x: 0, y: 0, w: 1, h: 1};
-  const sw = b.w * src.width, sh = b.h * src.height, k = Math.min(box ? 1300 / sw : 1700 / sw, 7000 / sh, Math.sqrt(9e6 / (sw * sh)), 3);
-  const c = canvas(sw * k, sh * k), x = c.getContext('2d', {willReadFrequently: true}), W = c.width, H = c.height;
+  const box = crop ? null : findPaper(src), b = crop || box || {x: 0, y: 0, w: 1, h: 1};
+  const sw = b.w * src.width, sh = b.h * src.height, k = Math.min((box ? 1300 : 1700) / sw / stretch, 7000 / sh, Math.sqrt(9e6 / (sw * sh * stretch)), 3);
+  const c = canvas(sw * k * stretch, sh * k), x = c.getContext('2d', {willReadFrequently: true}), W = c.width, H = c.height;
   x.imageSmoothingQuality = 'high';
   x.drawImage(src, b.x * src.width, b.y * src.height, sw, sh, 0, 0, W, H);
   const g = gray(c), out = x.createImageData(W, H), o = new Uint32Array(out.data.buffer), S = new Float64Array((W + 1) * (H + 1)), r = Math.max(12, W / 40 | 0);
@@ -67,6 +76,7 @@ export function prepare(src, {rot = 0, even = true} = {}) {
     }
   }
   x.putImageData(out, 0, 0);
+  c.area = b;
   return c;
 }
 const rank = r => !r.items.length ? 0 : r.exact ? 1e6 : 100 + r.items.length + (r.printed ? 50 * Math.max(0, 1 - Math.abs(r.items.reduce((s, i) => s + i.price, 0) - r.printed) / Math.abs(r.printed)) : 0) + (r.date ? 5 : 0);
@@ -76,18 +86,28 @@ export async function read(file, {ctx, rot = 0, progress, signal}) {
   const live = () => { if (signal?.aborted) throw {code: 'cancelled'}; };
   const src = await load(file); live();
   const worker = await getWorker(); live();
-  let best = null, n = 0, settled = false;
+  let best = null, n = 0, settled = false, focused = false;
   let passes = [['4', true, rot], ['6', true, rot], ['6', false, rot]];
   try {
     while (n < passes.length) {
-      const [psm, even, turn] = passes[n], img = prepare(src, {rot: turn % 4, even});
+      const [psm, even, turn, crop, stretch] = passes[n], img = prepare(src, {rot: turn % 4, even, crop, stretch});
       onProg = p => progress?.((n + p) / passes.length);
       await worker.setParameters({tessedit_pageseg_mode: psm, preserve_interword_spaces: '1', user_defined_dpi: '300'});
-      const {data} = await worker.recognize(img, {rotateAuto: true}); live();
+      const {data} = await worker.recognize(img, {rotateAuto: true}, {text: true, blocks: !crop}); live();
       const r = {...parseReceipt(data.text, ctx), text: data.text}; n++;
       if (!best || rank(r) > rank(best)) best = {...r, date: r.date || best?.date || null, store: r.store || best?.store || ''};
       else { best.date ||= r.date; best.store ||= r.store; }
       if (best.exact) break;
+      // Fişin çevresinde okunmuş gürültü varsa yalnızca yazılı alan büyütülüp yeniden okunur. Dar yazı tipleri yana açılınca daha iyi okunur.
+      if (!crop && !focused) {
+        const t = textArea(data, img.width, img.height), a = img.area;
+        if (t && r.items.length && t.w * t.h < .8) {
+          focused = true;
+          const area = {x: a.x + t.x * a.w, y: a.y + t.y * a.h, w: t.w * a.w, h: t.h * a.h};
+          passes = [...passes.slice(0, n), ['4', true, turn, area, 1.3], ['6', true, turn, area, 1.3], ['4', true, turn, area, 1], ['6', true, turn], ['6', false, turn]];
+          continue;
+        }
+      }
       // Ürün yok ama tarih veya "toplam" okunduysa yön doğrudur: aynı yönde öbür okuma biçimleri denenir. Yoksa fotoğraf yan duruyor olabilir.
       if (!best.items.length && !settled) {
         if (r.date || /TOPLAM|TAR[İI]H|\bKG\b/i.test(data.text)) { settled = true; passes = [...passes.slice(0, n), ['6', true, turn], ['6', false, turn]]; }
