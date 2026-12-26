@@ -94,7 +94,7 @@ table{width:100%;border-collapse:collapse}th{font-size:14px;color:var(--soft);fo
   <div class="note" id="note" role="status" hidden><span id="ntext"></span><button class="link" id="nbtn" hidden></button><button id="nx" aria-label="Kapat" hidden>×</button></div>
   <div class="acts ozet"><label class="pick edge">Fotoğraf seç<input type="file" id="gal" accept="image/*"></label><button class="edge" id="man">Elle ekle</button></div>
   <section class="ozet"><h2>Kategoriler</h2><div id="cats"></div></section>
-  <section class="ozet"><h2>Son altı ay</h2><div class="bars" id="bars"></div></section>
+  <section class="ozet"><h2>Son altı dönem</h2><div class="bars" id="bars"></div></section>
   <section class="fisler">
     <input id="q" type="search" placeholder="Mağaza veya ürün ara" aria-label="Mağaza veya ürün ara">
     <div class="head" style="margin-top:14px"><h2 id="ltitle">Fişler</h2><button class="link" id="clear" hidden>Tüm fişleri göster</button></div>
@@ -108,9 +108,9 @@ table{width:100%;border-collapse:collapse}th{font-size:14px;color:var(--soft);fo
   <section class="fatura"><button class="main wide" id="fadd">Fatura ekle</button><div id="blist"></div></section>
   <section class="fatura" id="b12" hidden><h2>Son on iki ay</h2><div class="bars b12" id="bbars"></div></section>
   <section class="ayar menu">
-    <button id="setbtn">Kategoriler ve bütçe<small>Aylık bütçe ve kategori adları</small></button>
+    <button id="setbtn">Kategoriler ve bütçe<small>Dönem başlangıcı, aylık bütçe, kategori adları</small></button>
     <button id="bakbtn">Yedek<small>Yedek alın veya yedekten geri yükleyin</small></button>
-    <button id="csv" hidden>Ayı Excel için indir<small>Özet ekranında seçili ayın ürün ve fatura listesi</small></button>
+    <button id="csv" hidden>Dönemi Excel için indir<small>Özet ekranında seçili dönemin ürün ve fatura listesi</small></button>
   </section>
 </main>
 <nav id="tabs" aria-label="Bölümler">
@@ -167,6 +167,7 @@ table{width:100%;border-collapse:collapse}th{font-size:14px;color:var(--soft);fo
 
 <dialog id="set" aria-labelledby="sett"><form class="in" id="sform" novalidate>
   <h2 id="sett">Kategoriler ve bütçe</h2>
+  <label class="f">Harcama dönemi başlangıcı<select id="sday"></select></label>
   <label class="f">Aylık bütçe (TL)<input id="sbud" inputmode="decimal" autocomplete="off" placeholder="Yok"></label>
   <p>Açıklamaya ürün veya marka adlarını virgülle ayırarak yazın; fişteki ürünler bu kelimelere göre ayrılır.</p>
   <div id="crows"></div>

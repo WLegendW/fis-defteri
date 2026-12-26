@@ -1,12 +1,13 @@
 import {getWorker, read, stop} from './ocr.js';
 import {DEFAULTS, CV, RV, upgradeRecord, upgradeSettings} from './kategori.js';
+import {shift, periodOf, firstDay, lastDay, inPeriod} from './donem.js';
 import {products} from './fiyat.js';
 import {KINDS, kindKey, pctOf, billSeries, at, before, yearAgo} from './fatura.js';
 import {allRecords, getSettings, save, newId, merge, readFile} from './store.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
-let all = [], receipts = [], settings = {cv: CV, cats: DEFAULTS, rules: {}, budget: 0, upd: 0, backup: 0};
+let all = [], receipts = [], settings = {cv: CV, cats: DEFAULTS, rules: {}, budget: 0, day: 15, upd: 0, backup: 0};
 let ready = false;
 const keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const kept = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -14,7 +15,6 @@ let tab = 'ozet', month, cat = '', draft = null, cdraft = null, ctl = null, last
 
 const pad = n => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-const shift = (m, n) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
 const mDate = m => new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1);
 const nf = new Intl.NumberFormat('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const n0 = new Intl.NumberFormat('tr-TR', {maximumFractionDigits: 0});
@@ -37,7 +37,12 @@ const keyOf = i => {
   if (!i.cn) return 'diger';
   return settings.cats.find(c => norm(c.name) === norm(i.cn))?.id || 'x:' + i.cn;
 };
-const inMonth = m => receipts.filter(r => r.date.startsWith(m));
+const inMonth = m => receipts.filter(r => inPeriod(r, m, settings.day));
+// Faturalar takvim ayıyla, harcamalar dönemle gezilir.
+const newest = () => tab === 'fatura' ? today().slice(0, 7) : periodOf(today(), settings.day);
+const dShort = d => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8)).toLocaleDateString('tr-TR', {day: 'numeric', month: 'short'});
+const range = m => dShort(firstDay(m, settings.day)) + ' – ' + dShort(lastDay(m, settings.day)) + ' ' + lastDay(m, settings.day).slice(0, 4);
+const whole = () => settings.day === 1 || tab === 'fatura';
 const sumOf = rs => rs.reduce((a, r) => a + total(r), 0);
 
 const isReady = () => ready;
@@ -47,14 +52,15 @@ function render() {
   $('title').textContent = {ozet: 'Fiş defteri', fisler: 'Fişler', fiyat: 'Fiyatlar', fatura: 'Faturalar', ayar: 'Ayarlar'}[tab];
   const only = r => tab !== 'fatura' || r.bill, rs = inMonth(month).filter(only), sum = sumOf(rs), prev = sumOf(inMonth(shift(month, -1)).filter(only));
   const nb = rs.filter(r => r.bill).length, nr = rs.length - nb;
-  $('hl').textContent = tab === 'fatura' ? 'Bu ay toplam fatura' : 'Bu ay toplam harcama';
-  $('mname').textContent = mDate(month).toLocaleDateString('tr-TR', {month: 'long', year: 'numeric'});
-  $('next').disabled = month >= today().slice(0, 7);
+  $('hl').textContent = tab === 'fatura' ? 'Bu ay toplam fatura' : whole() ? 'Bu ay toplam harcama' : 'Bu dönem toplam harcama';
+  $('mname').textContent = whole() ? mName(month) : range(month);
+  $('next').disabled = month >= newest();
+  for (const [id, t] of [['prev', 'Önceki '], ['next', 'Sonraki ']]) $(id).setAttribute('aria-label', t + (whole() ? 'ay' : 'dönem'));
   $('sum').textContent = ready ? tl(sum) : '–';
   const d = sum - prev;
   // Eksik fatura varken toplamı geçen ayla karşılaştırmak yanıltır.
   const miss = tab === 'fatura' ? series().filter(g => at(g, shift(month, -1)) && !at(g, month)).length : 0;
-  $('cmp').textContent = !ready ? '' : [nr || !nb ? tab === 'fatura' ? '0 fatura' : nr + ' fiş' : '', nb ? nb + ' fatura' : ''].filter(Boolean).join(', ') + (miss ? ', ' + miss + ' fatura henüz girilmedi' : prev && sum ? ', geçen aydan ' + tl(Math.abs(d)) + (d >= 0 ? ' fazla' : ' az') : '');
+  $('cmp').textContent = !ready ? '' : [nr || !nb ? tab === 'fatura' ? '0 fatura' : nr + ' fiş' : '', nb ? nb + ' fatura' : ''].filter(Boolean).join(', ') + (miss ? ', ' + miss + ' fatura henüz girilmedi' : prev && sum ? (whole() ? ', geçen aydan ' : ', önceki dönemden ') + tl(Math.abs(d)) + (d >= 0 ? ' fazla' : ' az') : '');
   const b = tab === 'fatura' ? 0 : settings.budget;
   $('lim').innerHTML = b && ready ? `<div class="limit"><u style="width:${Math.max(0, Math.min(100, sum / b * 100))}%"></u></div><p>${sum > b ? 'Bütçe ' + tl(sum - b) + ' aşıldı' : tl(b) + ' bütçeden ' + tl(b - sum) + ' kaldı'}</p>` : '';
   const by = {};
@@ -62,7 +68,7 @@ function render() {
   const top = Object.entries(by).sort((a, z) => z[1] - a[1]), max = Math.max(1, ...top.map(t => t[1]));
   if (cat && !(cat in by)) cat = '';
   $('cats').innerHTML = top.map(([id, k]) => `<button class="cat" data-c="${esc(id)}" aria-pressed="${id === cat}"><span>${esc(catName(id))}</span><span class="num">${tl(k)}<small>${sum > 0 ? '%' + Math.round(k / sum * 100) : ''}</small></span><i><u style="width:${Math.max(0, k / max * 100)}%"></u></i></button>`).join('')
-    || '<p>Bu ay kayıtlı fiş yok. İlk fişi okuttuğunuzda kategoriler burada satır satır görünür.</p>';
+    || '<p>Bu dönemde kayıtlı fiş yok. İlk fişi okuttuğunuzda kategoriler burada satır satır görünür.</p>';
   $('csv').hidden = !rs.length;
   list(); bars(); if (tab === 'fiyat') prices(); if (tab === 'fatura') bills();
 }
@@ -80,13 +86,13 @@ function list() {
     const kinds = [...new Set(r.items.map(i => catName(keyOf(i))))];
     return line(r, r.store, r.items.length + ' ürün: ' + kinds.join(', '), total(r));
   });
-  $('list').innerHTML = h.join('') || `<p class="empty">${!isReady() ? '' : q ? 'Aramanıza uyan kayıt bu ayda yok.' : 'Fişin tamamı kadraja girecek şekilde, düz ve aydınlık bir yerde çekin. Ürünler okunduktan sonra kontrol edip kaydedersiniz.'}</p>`;
+  $('list').innerHTML = h.join('') || `<p class="empty">${!isReady() ? '' : q ? 'Aramanıza uyan kayıt bu dönemde yok.' : 'Fişin tamamı kadraja girecek şekilde, düz ve aydınlık bir yerde çekin. Ürünler okunduktan sonra kontrol edip kaydedersiniz.'}</p>`;
 }
 const line = (r, a, b, k) => `<button class="row" data-r="${esc(r.id)}">${day(r.date)}<span><b>${esc(a)}</b><small>${esc(b)}</small></span><span class="num">${tl(k)}</span></button>`;
 function bars() {
-  const now = today().slice(0, 7), end = shift(month, 5) > now ? now : shift(month, 5);
+  const now = newest(), end = shift(month, 5) > now ? now : shift(month, 5);
   const ms = [5, 4, 3, 2, 1, 0].map(n => shift(end, -n)), v = ms.map(m => sumOf(inMonth(m))), max = Math.max(1, ...v);
-  $('bars').innerHTML = ms.map((m, i) => `<button data-m="${m}" aria-current="${m === month}"><span class="num">${v[i] ? n0.format(v[i] / 100) : ''}</span><u style="height:${Math.max(0, v[i] / max * 110)}px"></u><span>${mDate(m).toLocaleDateString('tr-TR', {month: 'short'})}</span></button>`).join('');
+  $('bars').innerHTML = ms.map((m, i) => `<button data-m="${m}" aria-current="${m === month}"><span class="num">${v[i] ? n0.format(v[i] / 100) : ''}</span><u style="height:${Math.max(0, v[i] / max * 110)}px"></u><span>${whole() ? mName(m, {month: 'short'}) : dShort(firstDay(m, settings.day))}</span></button>`).join('');
 }
 /* Fiyat geçmişi: iki defterdeki bütün alışlardan hesaplanır */
 let prodFor = null, prods = [], shown = null;
@@ -316,7 +322,7 @@ $('rform').onsubmit = async e => {
   $('rsave').disabled = true; fail('');
   try {
     await commit([rec], next);
-    month = rec.date.slice(0, 7); cat = ''; closeRev(); render(); hint(); toast('Fiş kaydedildi');
+    month = periodOf(rec.date, settings.day); cat = ''; closeRev(); render(); hint(); toast('Fiş kaydedildi');
   } catch (x) { fail(saveErr(x)); }
   $('rsave').disabled = false;
 };
@@ -329,10 +335,11 @@ $('rdel').onclick = async () => {
 };
 
 /* Ayarlar */
+$('sday').innerHTML = [...Array(28)].map((_, i) => `<option value="${i + 1}">${i ? 'Ayın ' + (i + 1) + '. günü' : 'Ayın 1. günü (takvim ayı)'}</option>`).join('');
 function drawCats() {
   $('crows').innerHTML = cdraft.map((c, n) => `<div class="crow" data-n="${n}"><input class="nm" value="${esc(c.name)}" aria-label="Kategori adı" placeholder="Kategori adı" maxlength="40">${c.id === 'diger' ? '<span></span>' : '<button type="button" aria-label="Kategoriyi sil">×</button>'}<input class="d" value="${esc(c.desc)}" aria-label="Açıklama" placeholder="Hangi ürünler girer?" maxlength="200"></div>`).join('');
 }
-$('setbtn').onclick = () => { cdraft = settings.cats.map(c => ({...c})); $('sbud').value = settings.budget ? show(settings.budget) : ''; $('serr').textContent = ''; drawCats(); $('set').showModal(); };
+$('setbtn').onclick = () => { cdraft = settings.cats.map(c => ({...c})); $('sbud').value = settings.budget ? show(settings.budget) : ''; $('sday').value = settings.day; $('serr').textContent = ''; drawCats(); $('set').showModal(); };
 $('crows').addEventListener('input', e => { cdraft[e.target.closest('.crow').dataset.n][e.target.matches('.nm') ? 'name' : 'desc'] = e.target.value; });
 $('crows').addEventListener('click', e => { if (e.target.closest('button')) { cdraft.splice(e.target.closest('.crow').dataset.n, 1); drawCats(); $('serr').textContent = 'Silinen kategorinin ürünleri, kaydettiğinizde Diğer altında görünür.'; } });
 $('cadd').onclick = () => { cdraft.push({id: 'k' + Date.now().toString(36), name: '', desc: ''}); drawCats(); $('crows').lastElementChild.querySelector('input').focus(); };
@@ -341,9 +348,9 @@ $('sform').onsubmit = async e => {
   e.preventDefault();
   const raw = $('sbud').value.trim(), b = raw ? parse(raw) : 0;
   if (isNaN(b) || b < 0) return $('serr').textContent = 'Bütçeyi rakamla yazın. Örnek: 15.000';
-  const now = Date.now(), next = {...settings, budget: b, upd: now, cats: cdraft.filter(c => c.name.trim()).map(c => ({id: c.id, name: c.name.trim(), desc: c.desc.trim()}))};
+  const now = Date.now(), next = {...settings, budget: b, day: +$('sday').value, upd: now, cats: cdraft.filter(c => c.name.trim()).map(c => ({id: c.id, name: c.name.trim(), desc: c.desc.trim()}))};
   if (!next.cats.some(c => c.id === 'diger')) next.cats.push(DEFAULTS.at(-1));
-  try { await commit([], next); $('set').close(); toast('Ayarlar kaydedildi'); }
+  try { const moved = next.day !== settings.day; await commit([], next); if (moved) { month = newest(); render(); } $('set').close(); toast('Ayarlar kaydedildi'); }
   catch (x) { $('serr').textContent = saveErr(x); }
 };
 
@@ -358,7 +365,7 @@ async function out(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   return true;
 }
-const pack = () => JSON.stringify({app: 'fis-defteri', v: 1, kind: 'tam', made: new Date().toISOString(), records: all, settings: {cv: settings.cv, cats: settings.cats, rules: settings.rules, budget: settings.budget, upd: settings.upd}});
+const pack = () => JSON.stringify({app: 'fis-defteri', v: 1, kind: 'tam', made: new Date().toISOString(), records: all, settings: {cv: settings.cv, cats: settings.cats, rules: settings.rules, budget: settings.budget, day: settings.day, upd: settings.upd}});
 const openBak = () => { $('bmsg').textContent = settings.backup ? 'Son tam yedek: ' + new Date(settings.backup).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'}) : 'Henüz tam yedek alınmadı.'; $('bok').hidden = true; if (!$('bak').open) $('bak').showModal(); };
 $('bakbtn').onclick = openBak;
 $('bclose').onclick = () => $('bak').close();
@@ -385,7 +392,7 @@ $('prev').onclick = () => { month = shift(month, -1); render(); };
 $('next').onclick = () => { month = shift(month, 1); render(); };
 $('bars').onclick = e => { const b = e.target.closest('button'); if (b) { month = b.dataset.m; render(); } };
 $('cats').onclick = e => { const b = e.target.closest('button'); if (b) { const f = b.dataset.c === 'fatura'; cat = f ? '' : b.dataset.c; go(f ? 'fatura' : 'fisler'); } };
-const go = t => { tab = t; render(); scrollTo(0, 0); };
+const go = t => { tab = t; if (month > newest()) month = newest(); render(); scrollTo(0, 0); };
 $('gear').onclick = () => { cat = ''; go('ayar'); };
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { cat = ''; go(b.dataset.t); } };
 $('pq').oninput = prices;
@@ -431,7 +438,7 @@ function hint() {
   note('');
 }
 async function start() {
-  month = today().slice(0, 7);
+  month = newest();
   render();
   try {
     const [r, s] = await Promise.all([allRecords(), getSettings()]);
@@ -440,7 +447,7 @@ async function start() {
     // Eski kategorilerden geçiş tek işlemde yazılır; yarım kalırsa sonraki açılışta yeniden yapılır.
     const old = all.filter((x, n) => x !== r[n]);
     if (old.length || s && s.cv !== CV) await save(old, settings);
-    ready = true; render(); hint();
+    month = newest(); ready = true; render(); hint();
   } catch { return note('Bu tarayıcı kayıt tutmaya izin vermiyor. Gizli sekmeyi kapatıp normal pencerede açın.'); }
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator) {

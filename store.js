@@ -30,7 +30,7 @@ export function cleanSettings(s) {
   const cats = s.cats.filter(c => c && /^[\w-]{1,40}$/.test(c.id) && str(c.name, 40)).map(c => ({id: c.id, name: str(c.name, 40), desc: str(c.desc, 200)}));
   if (!cats.some(c => c.id === 'diger')) return null;
   const rules = Object.fromEntries(Object.entries(s.rules || {}).filter(([, v]) => cats.some(c => c.id === v)).slice(-1500));
-  return upgradeSettings({...(s.cv > 0 ? {cv: num(s.cv)} : {}), cats, rules, budget: Math.max(0, num(s.budget)), me: str(s.me, 40), upd: num(s.upd)});
+  return upgradeSettings({...(s.cv > 0 ? {cv: num(s.cv)} : {}), cats, rules, budget: Math.max(0, num(s.budget)), ...(num(s.day) >= 1 && num(s.day) <= 28 ? {day: num(s.day)} : {}), me: str(s.me, 40), upd: num(s.upd)});
 }
 // Aynı fişin iki hali varsa sonra değiştirilen kazanır.
 export function merge(have, incoming) {

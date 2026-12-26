@@ -1,7 +1,7 @@
 // Uygulama dosyaları: önce ağ (güncelleme hemen gelsin), ağ yoksa önbellek. Büyük dosyalar: önce önbellek.
 // vendor/ veya fonts/ içindeki bir dosya değişirse sürümü artırın.
 const C = 'fis-v1';
-const SHELL = ['./', 'index.html', 'app.js', 'ocr.js', 'parser.js', 'store.js', 'fiyat.js', 'kategori.js', 'fatura.js', 'manifest.webmanifest', 'icon-192.png',
+const SHELL = ['./', 'index.html', 'app.js', 'ocr.js', 'parser.js', 'store.js', 'fiyat.js', 'kategori.js', 'fatura.js', 'donem.js', 'manifest.webmanifest', 'icon-192.png',
   ...['archivo-latin-standard', 'archivo-latin-ext-standard'].map(f => `fonts/${f}-normal.woff2`)];
 addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('fis-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
