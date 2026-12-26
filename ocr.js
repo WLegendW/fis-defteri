@@ -45,6 +45,20 @@ export function findPaper(src) {
   if ((x1 - x0) * (y1 - y0) > w * h * .93) return null;
   return {x: x0 / w, y: y0 / h, w: (x1 - x0) / w, h: (y1 - y0) / h, h0: h, rows: y => { const i = Math.min(h - 1, Math.max(0, y * h | 0)); return R[i] < 0 ? null : [(L[i] - 1) / w, (R[i] + 2) / w]; }};
 }
+// Satırları kâğıttaki yerlerine göre yukarıdan aşağıya dizer; aynı hizada ayrı okunmuş parçaları (ad ve fiyat sütunu) birleştirir.
+export function rowsOf(data) {
+  const mid = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+  const ls = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).filter(l => l.words.length && l.text.trim()).map(l => ({
+    t: l.text.replace(/\s+$/, ''), x0: l.bbox.x0, x1: l.bbox.x1, h: mid(l.words.map(w => w.bbox.y1 - w.bbox.y0)), y: mid(l.words.map(w => (w.bbox.y0 + w.bbox.y1) / 2))
+  })).sort((a, b) => a.y - b.y);
+  if (!ls.length) return data.text;
+  const rows = [];
+  for (const l of ls) {
+    const r = rows.at(-1);
+    if (r && Math.abs(l.y - r[0].y) < Math.min(l.h, r[0].h) * .45 && r.every(o => l.x0 >= o.x1 || l.x1 <= o.x0)) r.push(l); else rows.push([l]);
+  }
+  return rows.map(r => r.sort((a, b) => a.x0 - b.x0).map(l => l.t).join('    ')).join('\n');
+}
 // İyi okunan kelimelerin kapladığı alan (0-1 arası). Zemin de açık renkliyse kâğıt bulunamaz, fişin yeri yazıdan anlaşılır.
 export function textArea(data, W, H) {
   const ws = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words))).filter(w => w.confidence >= 70 && /[\p{L}\d]{3,}/u.test(w.text));
@@ -93,8 +107,8 @@ export async function read(file, {ctx, rot = 0, progress, signal}) {
       const [psm, even, turn, crop, stretch] = passes[n], img = prepare(src, {rot: turn % 4, even, crop, stretch});
       onProg = p => progress?.((n + p) / passes.length);
       await worker.setParameters({tessedit_pageseg_mode: psm, preserve_interword_spaces: '1', user_defined_dpi: '300'});
-      const {data} = await worker.recognize(img, {rotateAuto: true}, {text: true, blocks: !crop}); live();
-      const r = {...parseReceipt(data.text, ctx), text: data.text}; n++;
+      const {data} = await worker.recognize(img, {rotateAuto: true}, {text: true, blocks: true}); live();
+      const text = rowsOf(data), r = {...parseReceipt(text, ctx), text}; n++;
       if (!best || rank(r) > rank(best)) best = {...r, date: r.date || best?.date || null, store: r.store || best?.store || ''};
       else { best.date ||= r.date; best.store ||= r.store; }
       if (best.exact) break;

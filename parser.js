@@ -100,7 +100,7 @@ export function discount(items, line, amount) {
   return true;
 }
 // "2 AD X 12,50" adet satırıdır; "1L x45,50" ise yıldızı x okunmuş fiyattır, o yüzden boşluk aranır.
-const QTY = /(?:^|\s)(\d+(?:[.,]\d+)?)(?:\s*(?:ADET|AD|KG|GR)\.?\s*[Xx×]\s*|\s*(?:LT|L|M)\.?\s*[Xx×]\s+|\s?[Xx×]\s?)[*₺]?\d{1,3}(?:[.]?\d{3})*[.,]\d{2}(?:\s*(?:TL)?\s?\/\s?\w+)?/i;
+const QTY = /(?:^|\s)(\d+(?:[.,]\d+)?)(?:\s*(?:ADET|AD|KG|GR|K[^\s\dXx×]{1,2})\.?\s*[Xx×]{1,2}\s*|\s*(?:LT|L|M)\.?\s*[Xx×]\s+|\s?[Xx×]\s?)[*₺]?\d{1,3}(?:[.]?\d{3})*[.,]\d{2}(?:\s*(?:TL)?\s?\/\s?\w+)?/i;
 
 function clean(s) {
   s = s.replace(/[%]\s?[\dOoIl]{1,2}\b.*$/, '').replace(/^[^\p{L}\d]+/u, '').replace(/[^\p{L}\d)%]+$/u, '').replace(/^\d{6,}\s*/, '').replace(/\s{2,}/g, ' ').trim();
@@ -111,7 +111,7 @@ function clean(s) {
 function quantity(s) {
   const [a, b] = s.split(/[Xx×](?=[^Xx×]*$)/), n = a.match(/\d+(?:[.,]\d+)?/), u = b?.match(/[\d.]*[.,]\d{2}/);
   const g = /\d\s*GR?\b/i.test(a);
-  return n && u ? {q: +n[0].replace(',', '.') / (g ? 1000 : 1), u: +u[0].replace(/\D/g, ''), unit: g || /KG/i.test(s) ? 'kg' : /\d\s*LT?\b|\/\s?LT?\b/i.test(s) ? 'lt' : ''} : null;
+  return n && u ? {q: +n[0].replace(',', '.') / (g ? 1000 : 1), u: +u[0].replace(/\D/g, ''), unit: g || /\d\s*K\S/i.test(a) || /KG/i.test(s) ? 'kg' : /\d\s*LT?\b|\/\s?LT?\b/i.test(s) ? 'lt' : ''} : null;
 }
 const letters = s => (s.match(/\p{L}/gu) || []).length;
 
@@ -121,6 +121,9 @@ export function parseDate(text, today) {
     const x = new Date(+y, +mo - 1, +d), iso = `${y}-${mo}-${d}`;
     if (x.getMonth() + 1 === +mo && x.getDate() === +d && iso <= today && +y >= +today.slice(0, 4) - 5) return iso;
   }
+  // Rakamları harf okunmuş tarih ("2b.12.202b")
+  const n = text.replace(/(?<![\w])[\dbBoOlI]{2}\s?[./-]\s?[\dbBoOlI]{2}\s?[./-]\s?[\dbBoOlI]{4}(?!\w)/g, m => m.replace(/b/g, '6').replace(/B/g, '8').replace(/[oO]/g, '0').replace(/[lI]/g, '1'));
+  if (n !== text) return parseDate(n, today);
   return null;
 }
 
@@ -144,42 +147,66 @@ export function parseReceipt(text, {cats, rules, today}) {
   if (!store) { const l = head.find(l => letters(l) >= 4 && letters(l) / l.length > .6 && !SKIP.test(ascii(l)) && !priceAtEnd(l)); store = l ? clean(l) : ''; }
 
   const items = [], marks = [];
-  let printed = null, pending = '', after = false;
+  let printed = null, pending = '', after = false, since = 0;
+  const wait = s => { pending = s; since = marks.length; };
+  let wide = '';
+  const add = (name, p) => {
+    // Kilo hesabından eklenen ürünün gerçek tutar satırı sonradan geldiyse ikisi tek üründür.
+    const o = items.at(-1); if (o?.guess && Math.abs(o.price - p.value) <= 2) { items.pop(); if (name !== o.name) name = o.name + ' ' + name; }
+    items.push({name, price: p.value, digits: p.digits, ...(wide ? {alts: [...new Set([...wide].map((_, n) => +(wide.slice(0, n) + wide.slice(n + 1))))]} : {})}); pending = '';
+  };
+  // Adı ve üstündeki kilo satırı okunup tutarı okunamayan ürün kaybolmaz: tutar kilo × kilo fiyatıdır.
+  const rescue = () => {
+    const m = marks.at(-1), o = items.at(-1);
+    if (pending && m && since === marks.length && m.at === items.length && m.unit && m.q % 1 && !(o && Math.abs(o.price + (o.off || 0) - m.q * m.u) <= 2)) {
+      const v = Math.round(m.q * m.u); items.push({name: pending, price: v, digits: String(v), guess: true}); pending = '';
+    }
+  };
+  const flush = () => { rescue(); pending = ''; };
   for (const raw of lines) {
-    const l = raw.replace(/([*«»"“”×]\s?\d{1,4}) (\d{2})$/, '$1,$2').replace(/(\d)\s?[.,]\s?[.,]\s?(\d{2})$/, '$1,$2').replace(/%\s?[\dOoIl]{1,2}\.?(?=\s|$|\*)/g, ' ').replace(/\s+/g, ' ').trim();
+    // Kuruşu üç haneli okunmuş tutar ("*39,095"): şimdilik ilk iki hane alınır, doğrusu aşağıda toplamdan ya da kilodan bulunur.
+    const odd = raw.match(/[*'"]\s?(\d{1,4}),(\d{3})\D{0,2}$/), cut = odd ? raw.replace(/(,\d{2})\d\D{0,2}$/, '$1') : raw;
+    const l = cut.replace(/^[iIl|],(?=\d{3}\s)/, '1,').replace(/(\d[.,]) ?(\d) (\d)$/, '$1$2$3').replace(/([*«»"“”×]\s?\d{1,4}) (\d{2})$/, '$1,$2').replace(/(\d)\s?[.,]\s?[.,]\s?(\d{2})$/, '$1,$2').replace(/%\s?[\dOoIl]{1,2}\.?(?=\s|$|\*)/g, ' ').replace(/\s+/g, ' ').trim();
+    wide = odd ? odd[1] + odd[2] : '';
     const a = ascii(l), p = priceAtEnd(l), isSub = /ARA ?T[O0]P/.test(a);
-    if (!isSub && TOTAL.test(a) && (PAY.test(a) || !/\bK[DO0]?V\b|KDV|T[O0]PLA[MN] ?K/.test(a))) { if (p && !/HIZMET/.test(a) && (printed == null || /GENEL/.test(a) || PAY.test(a))) printed = p.value; if (p || items.length) after = true; pending = ''; continue; }
+    if (!isSub && TOTAL.test(a) && (PAY.test(a) || !/\bK[DO0]?V\b|KDV|T[O0]PLA[MN] ?K/.test(a))) { if (p && !/HIZMET/.test(a) && (printed == null || /GENEL/.test(a) || PAY.test(a))) printed = p.value; flush(); if (p || items.length) after = true; continue; }
     if (after) continue;
-    if (END.test(a) && items.length) { if (p && printed == null && /KRED|KART|BANKA/.test(a)) printed = p.value; after = true; continue; }
+    if (END.test(a) && items.length) { flush(); if (p && printed == null && /KRED|KART|BANKA/.test(a)) printed = p.value; after = true; continue; }
     if (p && items.length && (DISC.test(a) || p.value < 0)) {
       if (!discount(items, ascii(p.rest), Math.abs(p.value))) items.push({name: clean(p.rest) || 'İndirim', price: -Math.abs(p.value), digits: p.digits});
       pending = ''; continue;
     }
     if (DISC.test(a)) { pending = ''; continue; }
-    if (SKIP.test(a) || /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(l)) { pending = ''; continue; }
+    if (SKIP.test(a) || /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(l)) { flush(); continue; }
     // Adedi okunamamış satır ("Bad X 12.25"): adet sonra tutardan bulunur.
     const lost = l.match(/^.{0,6}?ad\.?\s*[Xx×]\s*[*₺]?(\d{1,4})[.,](\d{2})\d?\D{0,3}$/i);
     if (lost && !QTY.test(l)) { marks.push({q: 0, u: +(lost[1] + lost[2]), unit: '', at: items.length}); continue; }
     const q = l.match(QTY);
     if (q) {
+      rescue();
       const m = quantity(q[0]); if (m) marks.push({...m, at: items.length});
       const name = clean(l.slice(0, q.index)), tail = l.slice(q.index + q[0].length), tp = priceAtEnd(tail);
-      if (tp && letters(name) >= 2) { items.push({name, price: tp.value, digits: tp.digits}); pending = ''; }
-      else if (tp && pending) { items.push({name: pending, price: tp.value, digits: tp.digits}); pending = ''; }
-      else if (letters(name) >= 3) pending = name;
+      if (tp && letters(name) >= 2) add(name, tp);
+      else if (tp && pending) add(pending, tp);
+      else if (letters(name) >= 3) wait(name);
       continue;
     }
     if (p) {
       // Yanlış okunan KDV oranı ("%20" yerine "$20", "820") adın sonundan atılır.
       const name = clean(p.rest.replace(/\s[^\p{L}\d]{0,4}[SsXxTtYK4]?[1İIl][.,;][^\p{L}\d]*$/u, '').replace(/\s[—-]?\s*(?:[*$%#&£"“”«»<>]{1,2}[\p{L}\d]{0,2}|[SX][f1iıİ])[.,]?$/u, '').replace(/(?:\s[Xx]\s?(?:[0Oo]{1,2}|0?1|20)|\s0[01]|(?<=\p{L})[Xx4%](?:20|10|0[018]))[\s*.,:;'"-]*$/u, '').replace(/\s[*$%#&Ss34589]{1,3}\s?(?:0{1,2}|0?1|0?8|10|18|20)[\s*.,:;'\"“”‘’«»_-]*$/, ''));
       if (/^[\d ]*(AD|ADET|KG|LT|GR)[\dX ]*$/.test(words(name))) continue; // rakamı okunamamış adet satırı
-      if (letters(name) >= 2) items.push({name, price: p.value, digits: p.digits});
-      else if (pending) items.push({name: pending, price: p.value, digits: p.digits});
+      // Alt satırda tek başına duran KDV oranı ("%1" → "S1", "Si", "61") ürün adı değildir, ad üst satırdadır.
+      const vat = p.rest.length <= 4 && /^[^\p{L}]*[SsXxTtKkBb]?[^\p{L}]*[oO]?[1lİIi0]+[.,]?$/u.test(p.rest);
+      if (pending && (vat || letters(name) < 2)) add(pending, p);
+      else if (letters(name) >= 2) add(name, p);
       pending = '';
-    } else pending = letters(l) >= 3 ? clean(l) : '';
+    } else { flush(); if (letters(l) >= 3) wait(clean(l)); }
   }
   // "*45,50" bazen "445,50" okunur. Tek satırdaki fazla ilk rakam toplamı tam açıklıyorsa düzelt.
   const sum = () => items.reduce((s, i) => s + i.price, 0);
+  for (const m of marks) { const i = items[m.at], v = Math.round(m.q * m.u); if (i?.alts?.includes(v)) { i.price = v; delete i.alts; } }
+  const vague = items.filter(i => i.alts && !i.off);
+  if (printed != null && vague.length === 1) { const v = printed - sum() + vague[0].price; if (vague[0].alts.includes(v)) vague[0].price = v; }
   if (printed != null && sum() !== printed) {
     const fix = items.map(i => ({i, d: i.price - (i.price - +i.digits + +i.digits.slice(1))})).filter(x => x.i.digits.length > 3 && x.d > 0 && sum() - x.d === printed);
     if (fix.length === 1) fix[0].i.price -= fix[0].d;
@@ -193,6 +220,9 @@ export function parseReceipt(text, {cats, rules, today}) {
       const it = [items[m.at], items[m.at - 1]].find(i => i && !i.qty && Math.abs(i.price + (i.off || 0) - q * m.u) <= 2);
       if (it && q > 0) { it.qty = q; it.unit = m.unit; m.ok = true; break; }
     }
+    // Birim fiyatının başına fazladan rakam okunmuş kilo satırı ("959,95" → 59,95)
+    const kg = !m.ok && m.unit && m.q % 1 && [items[m.at], items[m.at - 1]].find(i => i && !i.qty && Math.abs(i.price + (i.off || 0) - m.q * +String(m.u).slice(1)) <= 1);
+    if (kg) { kg.qty = m.q; kg.unit = m.unit; m.ok = true; }
     const nx = items[m.at], full = nx && nx.price + (nx.off || 0), n = Math.round(full / m.u); // birim fiyatta 1 kuruşluk okuma hatası olabilir
     if (!m.ok && !m.unit && nx && !nx.qty && m.u > 0 && n >= 2 && n <= 48 && Math.abs(full - n * m.u) <= n) nx.qty = n;
   }
